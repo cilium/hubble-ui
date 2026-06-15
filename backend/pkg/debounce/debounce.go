@@ -17,9 +17,7 @@ func New(delay time.Duration) *Debounce {
 }
 
 func (d *Debounce) Touch() {
-	if d.ensureTicker() {
-		return
-	}
+	d.ensureTicker()
 
 	if !d.ticker.Stop() {
 		select {
@@ -44,11 +42,14 @@ func (d *Debounce) Stop() {
 	d.ticker.Stop()
 }
 
-func (d *Debounce) ensureTicker() bool {
+func (d *Debounce) ensureTicker() {
 	if d.ticker == nil {
 		d.ticker = time.NewTimer(d.delay)
-		return true
+		if !d.ticker.Stop() {
+			select {
+			case <-d.ticker.C:
+			default:
+			}
+		}
 	}
-
-	return false
 }
