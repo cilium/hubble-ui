@@ -29,31 +29,6 @@ const (
 	// CESName is the full name of Cilium Endpoint Slice
 	CESName = CESPluralName + "." + CustomResourceDefinitionGroup
 
-	// BGPClusterConfig (BGPCC)
-	BGPCCPluralName     = "ciliumbgpclusterconfigs"
-	BGPCCKindDefinition = "CiliumBGPClusterConfig"
-	BGPCCName           = BGPCCPluralName + "." + CustomResourceDefinitionGroup
-
-	// BGPPeerConfig (BGPPC)
-	BGPPCPluralName     = "ciliumbgppeerconfigs"
-	BGPPCKindDefinition = "CiliumBGPPeerConfig"
-	BGPPCName           = BGPPCPluralName + "." + CustomResourceDefinitionGroup
-
-	// BGPAdvertisement (BGPA)
-	BGPAPluralName     = "ciliumbgpadvertisements"
-	BGPAKindDefinition = "CiliumBGPAdvertisement"
-	BGPAName           = BGPAPluralName + "." + CustomResourceDefinitionGroup
-
-	// BGPNodeConfig (BGPNC)
-	BGPNCPluralName     = "ciliumbgpnodeconfigs"
-	BGPNCKindDefinition = "CiliumBGPNodeConfig"
-	BGPNCName           = BGPNCPluralName + "." + CustomResourceDefinitionGroup
-
-	// BGPNodeConfigOverride (BGPNCO)
-	BGPNCOPluralName     = "ciliumbgpnodeconfigoverrides"
-	BGPNCOKindDefinition = "CiliumBGPNodeConfigOverride"
-	BGPNCOName           = BGPNCOPluralName + "." + CustomResourceDefinitionGroup
-
 	// Cilium Load Balancer IP Pool (IPPool)
 
 	// PoolPluralName is the plural name of Cilium Load Balancer IP Pool
@@ -93,6 +68,25 @@ const (
 	CDPPPluralName     = "ciliumdatapathplugins"
 	CDPPKindDefinition = "CiliumDatapathPlugin"
 	CDPPName           = CDPPPluralName + "." + CustomResourceDefinitionGroup
+
+	// CiliumNetworkDriverClusterConfig
+	CiliumNetworkDriverClusterConfigSingularName   = "ciliumnetworkdriverclusterconfig"
+	CiliumNetworkDriverClusterConfigPluralName     = "ciliumnetworkdriverclusterconfigs"
+	CiliumNetworkDriverClusterConfigKindDefinition = "CiliumNetworkDriverClusterConfig"
+
+	CiliumNetworkDriverClusterConfigName = CiliumNetworkDriverClusterConfigPluralName + "." + CustomResourceDefinitionGroup
+
+	// CiliumNetworkDriverNodeConfig
+	CiliumNetworkDriverNodeConfigSingularName   = "ciliumnetworkdrivernodeconfig"
+	CiliumNetworkDriverNodeConfigPluralName     = "ciliumnetworkdrivernodeconfigs"
+	CiliumNetworkDriverNodeConfigKindDefinition = "CiliumNetworkDriverNodeConfig"
+
+	CiliumNetworkDriverNodeConfigName = CiliumNetworkDriverNodeConfigPluralName + "." + CustomResourceDefinitionGroup
+
+	// CiliumResourcePPool (CRIP)
+	CRIPPluralName     = "ciliumresourceippools"
+	CRIPKindDefinition = "CiliumResourceIPPool"
+	CRIPName           = CRIPPluralName + "." + CustomResourceDefinitionGroup
 )
 
 // SchemeGroupVersion is group version used to register these objects
@@ -147,23 +141,19 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&CiliumNodeConfig{},
 		&CiliumNodeConfigList{},
 
-		// new BGP types
-		&CiliumBGPClusterConfig{},
-		&CiliumBGPClusterConfigList{},
-		&CiliumBGPPeerConfig{},
-		&CiliumBGPPeerConfigList{},
-		&CiliumBGPAdvertisement{},
-		&CiliumBGPAdvertisementList{},
-		&CiliumBGPNodeConfig{},
-		&CiliumBGPNodeConfigList{},
-		&CiliumBGPNodeConfigOverride{},
-		&CiliumBGPNodeConfigOverrideList{},
-
 		// new Gateway API types
 		&CiliumGatewayClassConfig{},
 		&CiliumGatewayClassConfigList{},
 
 		&CiliumDatapathPlugin{},
+
+		// Cilium Network Driver types
+		&CiliumNetworkDriverClusterConfig{},
+		&CiliumNetworkDriverClusterConfigList{},
+		&CiliumNetworkDriverNodeConfig{},
+		&CiliumNetworkDriverNodeConfigList{},
+		&CiliumResourceIPPool{},
+		&CiliumResourceIPPoolList{},
 	)
 
 	metav1.AddToGroupVersion(scheme, SchemeGroupVersion)

@@ -76,6 +76,7 @@ func (in *ENI) DeepEqual(other *ENI) bool {
 	if in.MAC != other.MAC {
 		return false
 	}
+
 	if in.AvailabilityZone != other.AvailabilityZone {
 		return false
 	}
@@ -142,6 +143,10 @@ func (in *ENI) DeepEqual(other *ENI) bool {
 				}
 			}
 		}
+	}
+
+	if !in.IPv6.DeepEqual(&other.IPv6) {
+		return false
 	}
 
 	if ((in.SecurityGroups != nil) && (other.SecurityGroups != nil)) || ((in.SecurityGroups == nil) != (other.SecurityGroups == nil)) {

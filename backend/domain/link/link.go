@@ -53,8 +53,10 @@ func FromFlowProto(f *pbFlow.Flow) *Link {
 		DestinationId:   destId,
 		DestinationPort: destPort,
 		Verdict:         f.GetVerdict(),
-		AuthType:        f.GetAuthType(),
-		IPProtocol:      ipProtocol,
+		// auth_type is deprecated in Cilium and no longer set; kept for API
+		// compatibility of the ui.Link message.
+		AuthType:   f.GetAuthType(), //nolint:staticcheck
+		IPProtocol: ipProtocol,
 
 		FlowAmount:      1,
 		LatenciesNs:     latencies,

@@ -8,6 +8,9 @@ package models
 import (
 	"context"
 
+	iputil "github.com/cilium/cilium/pkg/ip"
+	"github.com/cilium/cilium/pkg/mac"
+
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/jsonutils"
 )
@@ -17,26 +20,23 @@ import (
 // swagger:model IPAMAddressResponse
 type IPAMAddressResponse struct {
 
-	// List of CIDRs out of which IPs are allocated
-	Cidrs []string `json:"cidrs"`
-
 	// The UUID for the expiration timer. Set when expiration has been
 	// enabled while allocating.
 	//
 	ExpirationUUID string `json:"expiration-uuid,omitempty"`
 
 	// IP of gateway
-	Gateway string `json:"gateway,omitempty"`
+	Gateway iputil.Addr `json:"gateway,omitzero"`
 
 	// InterfaceNumber is a field for generically identifying an interface. This is only useful in ENI mode.
 	//
 	InterfaceNumber string `json:"interface-number,omitempty"`
 
 	// Allocated IP for endpoint
-	IP string `json:"ip,omitempty"`
+	IP iputil.Addr `json:"ip,omitzero"`
 
 	// MAC of master interface if address is a slave/secondary of a master interface
-	MasterMac string `json:"master-mac,omitempty"`
+	MasterMac mac.MAC `json:"master-mac,omitzero"`
 
 	// SkipMasquerade indicates whether the datapath should avoid masquerading connections from this IP.
 	//
@@ -44,12 +44,12 @@ type IPAMAddressResponse struct {
 }
 
 // Validate validates this IP a m address response
-func (m *IPAMAddressResponse) Validate(formats strfmt.Registry) error {
+func (m *IPAMAddressResponse) Validate(_ strfmt.Registry) error {
 	return nil
 }
 
 // ContextValidate validates this IP a m address response based on context it is used
-func (m *IPAMAddressResponse) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+func (m *IPAMAddressResponse) ContextValidate(_ context.Context, _ strfmt.Registry) error {
 	return nil
 }
 

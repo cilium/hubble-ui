@@ -52,6 +52,7 @@ var AgentCell = cell.Group(
 			// expensive to sample and currently not terrible useful to keep data on.
 			reg.inner.MustRegister(pkgmetric.EnabledCollector{C: newStatusCollector(logger)})
 			reg.inner.MustRegister(pkgmetric.EnabledCollector{C: newbpfCollector(logger)})
+			reg.inner.MustRegister(pkgmetric.EnabledCollector{C: newAgentMemoryCollector(logger)})
 
 			// Resolve the global registry variable for as long as we still have global functions
 			registryResolver.Resolve(reg)
@@ -145,7 +146,7 @@ func provideMetrics[S any](metricSet S) hiveMetricOut {
 	}
 
 	for i := range typ.NumField() {
-		if withMeta, ok := value.Field(i).Interface().(pkgmetric.WithMetadata); ok {
+		if withMeta, ok := reflect.TypeAssert[pkgmetric.WithMetadata](value.Field(i)); ok {
 			metrics = append(metrics, withMeta)
 		}
 	}

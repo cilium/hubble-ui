@@ -25,22 +25,6 @@ type U64 uint64
 // U8 is generated from the BPF C type __u8.
 type U8 uint8
 
-// AuthInfo is generated from the BPF C type auth_info.
-type AuthInfo struct {
-	_          structs.HostLayout
-	Expiration uint64
-}
-
-// AuthKey is generated from the BPF C type auth_key.
-type AuthKey struct {
-	_              structs.HostLayout
-	LocalSecLabel  uint32
-	RemoteSecLabel uint32
-	RemoteNodeID   uint16
-	AuthType       uint8
-	Pad            uint8
-}
-
 // CTEntry is generated from the BPF C type ct_entry.
 type CTEntry struct {
 	_       structs.HostLayout
@@ -59,6 +43,18 @@ type CTEntry struct {
 	SrcSecID     uint32
 	LastTxReport uint32
 	LastRxReport uint32
+}
+
+// CTTimeoutConfig is generated from the BPF C type ct_timeout_config.
+type CTTimeoutConfig struct {
+	_                        structs.HostLayout
+	ConnectionLifetimeTCP    uint32
+	ConnectionLifetimeNonTCP uint32
+	ServiceLifetimeTCP       uint32
+	ServiceLifetimeNonTCP    uint32
+	ServiceCloseRebalance    uint32
+	SYNTimeout               uint32
+	CloseTimeout             uint32
 }
 
 // DebugCaptureMsg is generated from the BPF C type debug_capture_msg.
@@ -125,6 +121,24 @@ type DropNotify struct {
 	IPTraceID  uint64
 }
 
+// DSRConfig is generated from the BPF C type dsr_config.
+type DSRConfig struct {
+	_                structs.HostLayout
+	Enable           bool
+	EnableICMPErrors bool
+	EnableByUser     bool
+}
+
+// DSREncapMode is generated from the BPF C type dsr_encap_mode.
+type DSREncapMode uint32
+
+const (
+	DSREncapModeDSREncapModeInvalid DSREncapMode = 0
+	DSREncapModeDSREncapModeNone    DSREncapMode = 1
+	DSREncapModeDSREncapModeIPIP    DSREncapMode = 2
+	DSREncapModeDSREncapModeGeneve  DSREncapMode = 3
+)
+
 // EDTID is generated from the BPF C type edt_id.
 type EDTID struct {
 	_         structs.HostLayout
@@ -142,13 +156,6 @@ type EDTInfo struct {
 	Prio         uint32
 	Pad32        uint32
 	Pad          [3]uint64
-}
-
-// EgressGWPolicyEntry is generated from the BPF C type egress_gw_policy_entry.
-type EgressGWPolicyEntry struct {
-	_         structs.HostLayout
-	EgressIP  uint32
-	GatewayIP uint32
 }
 
 // EgressGWPolicyEntry6 is generated from the BPF C type egress_gw_policy_entry6.
@@ -212,14 +219,22 @@ type EncryptConfig struct {
 
 // EndpointInfo is generated from the BPF C type endpoint_info.
 type EndpointInfo struct {
-	_             structs.HostLayout
-	IfIndex       uint32
-	Unused        uint16
-	LXCID         uint16
-	Flags         uint32
-	RtInfo        uint32
-	MAC           uint64
-	NodeMAC       uint64
+	_       structs.HostLayout
+	IfIndex uint32
+	Unused  uint16
+	LXCID   uint16
+	Flags   uint32
+	RtInfo  uint32
+	MAC     struct {
+		_    structs.HostLayout
+		Addr [6]uint8
+		_    [2]byte
+	}
+	NodeMAC struct {
+		_    structs.HostLayout
+		Addr [6]uint8
+		_    [2]byte
+	}
 	SecID         uint32
 	ParentIfIndex uint32
 	Pad           [2]uint32
@@ -341,6 +356,18 @@ type IPv4RevNATTuple struct {
 	Pad     uint16
 }
 
+// IPv4SNATExclusionPrefix is generated from the BPF C type ipv4_snat_exclusion_prefix.
+type IPv4SNATExclusionPrefix struct {
+	_       structs.HostLayout
+	DstAddr struct {
+		_    structs.HostLayout
+		Addr [4]uint8
+	}
+	Bits    uint8
+	Enabled bool
+	_       [2]byte
+}
+
 // IPv6CTTuple is generated from the BPF C type ipv6_ct_tuple.
 type IPv6CTTuple struct {
 	_     structs.HostLayout
@@ -424,6 +451,20 @@ type IPv6RevNATTuple struct {
 	Port uint16
 	Pad  uint16
 	_    [4]byte
+}
+
+// IPv6SNATExclusionPrefix is generated from the BPF C type ipv6_snat_exclusion_prefix.
+type IPv6SNATExclusionPrefix struct {
+	_       structs.HostLayout
+	DstAddr struct {
+		_    structs.HostLayout
+		Addr [16]uint8
+	}
+	DstMask struct {
+		_    structs.HostLayout
+		Addr [16]uint8
+	}
+	Enabled bool
 }
 
 // L2ResponderStats is generated from the BPF C type l2_responder_stats.
@@ -675,7 +716,7 @@ type LPMV4Key struct {
 		Prefixlen uint32
 		Data      [0]uint8
 	}
-	Addr [4]uint8
+	Addr uint32
 }
 
 // LPMV6Key is generated from the BPF C type lpm_v6_key.
@@ -686,7 +727,13 @@ type LPMV6Key struct {
 		Prefixlen uint32
 		Data      [0]uint8
 	}
-	Addr [16]uint8
+	Addr struct {
+		_    structs.HostLayout
+		In6U struct {
+			_       structs.HostLayout
+			U6Addr8 [16]uint8
+		}
+	}
 }
 
 // LPMVal is generated from the BPF C type lpm_val.
@@ -750,7 +797,7 @@ type NodeValue struct {
 	_   structs.HostLayout
 	ID  uint16
 	SPI uint8
-	Pad uint8
+	_   [1]byte
 }
 
 // PolicyEntry is generated from the BPF C type policy_entry.
@@ -811,7 +858,7 @@ type PolicyVerdictNotify struct {
 	DstPort     uint16
 	Proto       uint8
 	_           [1]byte /* unsupported bitfield */
-	AuthType    uint8
+	Unused      uint8
 	Pad1        [3]uint8
 	Cookie      uint32
 	Pad2        uint32
@@ -888,6 +935,21 @@ type SkipLB6Key struct {
 	Pad2 uint16
 }
 
+// SocketLBConfig is generated from the BPF C type socket_lb_config.
+type SocketLBConfig struct {
+	_             structs.HostLayout
+	EnableFull    bool
+	HostNSOnly    bool
+	EnableTracing bool
+}
+
+// SRv6Config is generated from the BPF C type srv6_config.
+type SRv6Config struct {
+	_              structs.HostLayout
+	Enable         bool
+	EnableSRHEncap bool
+}
+
 // SRv6PolicyKey4 is generated from the BPF C type srv6_policy_key4.
 type SRv6PolicyKey4 struct {
 	_   structs.HostLayout
@@ -943,6 +1005,24 @@ type SRv6VRFKey6 struct {
 		_    structs.HostLayout
 		Addr [16]uint8
 	}
+}
+
+// StrictEncryptionCfg is generated from the BPF C type strict_encryption_cfg.
+type StrictEncryptionCfg struct {
+	_       structs.HostLayout
+	Enabled bool
+	_       [3]byte
+	IPv4Net struct {
+		_    structs.HostLayout
+		Addr [4]uint8
+	}
+	IPv4EncryptIface struct {
+		_    structs.HostLayout
+		Addr [4]uint8
+	}
+	IPv4NetSize      uint8
+	AllowRemoteNodes bool
+	_                [2]byte
 }
 
 // SubnetKey is generated from the BPF C type subnet_key.
@@ -1027,6 +1107,14 @@ type V6Addr struct {
 	Addr [16]uint8
 }
 
+// VLANFilterConfig is generated from the BPF C type vlan_filter_config.
+type VLANFilterConfig struct {
+	_        structs.HostLayout
+	VLANIds  [5]uint16
+	AllowAll bool
+	_        [1]byte
+}
+
 // VTEPKey is generated from the BPF C type vtep_key.
 type VTEPKey struct {
 	_      structs.HostLayout
@@ -1035,8 +1123,12 @@ type VTEPKey struct {
 
 // VTEPValue is generated from the BPF C type vtep_value.
 type VTEPValue struct {
-	_              structs.HostLayout
-	VTEPMAC        uint64
+	_       structs.HostLayout
+	VTEPMAC struct {
+		_    structs.HostLayout
+		Addr [6]uint8
+		_    [2]byte
+	}
 	TunnelEndpoint uint32
 	_              [4]byte
 }

@@ -15,43 +15,21 @@ import (
 
 type CiliumV2alpha1Interface interface {
 	RESTClient() rest.Interface
-	CiliumBGPAdvertisementsGetter
-	CiliumBGPClusterConfigsGetter
-	CiliumBGPNodeConfigsGetter
-	CiliumBGPNodeConfigOverridesGetter
-	CiliumBGPPeerConfigsGetter
 	CiliumCIDRGroupsGetter
 	CiliumDatapathPluginsGetter
 	CiliumEndpointSlicesGetter
 	CiliumGatewayClassConfigsGetter
 	CiliumL2AnnouncementPoliciesGetter
 	CiliumLoadBalancerIPPoolsGetter
+	CiliumNetworkDriverClusterConfigsGetter
+	CiliumNetworkDriverNodeConfigsGetter
 	CiliumPodIPPoolsGetter
+	CiliumResourceIPPoolsGetter
 }
 
 // CiliumV2alpha1Client is used to interact with features provided by the cilium.io group.
 type CiliumV2alpha1Client struct {
 	restClient rest.Interface
-}
-
-func (c *CiliumV2alpha1Client) CiliumBGPAdvertisements() CiliumBGPAdvertisementInterface {
-	return newCiliumBGPAdvertisements(c)
-}
-
-func (c *CiliumV2alpha1Client) CiliumBGPClusterConfigs() CiliumBGPClusterConfigInterface {
-	return newCiliumBGPClusterConfigs(c)
-}
-
-func (c *CiliumV2alpha1Client) CiliumBGPNodeConfigs() CiliumBGPNodeConfigInterface {
-	return newCiliumBGPNodeConfigs(c)
-}
-
-func (c *CiliumV2alpha1Client) CiliumBGPNodeConfigOverrides() CiliumBGPNodeConfigOverrideInterface {
-	return newCiliumBGPNodeConfigOverrides(c)
-}
-
-func (c *CiliumV2alpha1Client) CiliumBGPPeerConfigs() CiliumBGPPeerConfigInterface {
-	return newCiliumBGPPeerConfigs(c)
 }
 
 func (c *CiliumV2alpha1Client) CiliumCIDRGroups() CiliumCIDRGroupInterface {
@@ -78,8 +56,20 @@ func (c *CiliumV2alpha1Client) CiliumLoadBalancerIPPools() CiliumLoadBalancerIPP
 	return newCiliumLoadBalancerIPPools(c)
 }
 
+func (c *CiliumV2alpha1Client) CiliumNetworkDriverClusterConfigs() CiliumNetworkDriverClusterConfigInterface {
+	return newCiliumNetworkDriverClusterConfigs(c)
+}
+
+func (c *CiliumV2alpha1Client) CiliumNetworkDriverNodeConfigs() CiliumNetworkDriverNodeConfigInterface {
+	return newCiliumNetworkDriverNodeConfigs(c)
+}
+
 func (c *CiliumV2alpha1Client) CiliumPodIPPools() CiliumPodIPPoolInterface {
 	return newCiliumPodIPPools(c)
+}
+
+func (c *CiliumV2alpha1Client) CiliumResourceIPPools() CiliumResourceIPPoolInterface {
+	return newCiliumResourceIPPools(c)
 }
 
 // NewForConfig creates a new CiliumV2alpha1Client for the given config.
