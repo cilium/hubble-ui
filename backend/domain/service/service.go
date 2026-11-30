@@ -175,5 +175,13 @@ func getServiceId(
 		return fmt.Sprintf("%s-%s", dnsNames[0], sideStr)
 	}
 
-	return "world-" + sideStr
+	// NOTE: Keep the address family in the id on dual-stack (world-ipv4-receiver,
+	// world-ipv6-receiver), so the IPv4 and IPv6 world peers get separate cards,
+	// each with its own identity and labels to filter on.
+	worldName := lblProps.WorldName
+	if worldName == "" {
+		worldName = "world"
+	}
+
+	return worldName + "-" + sideStr
 }
