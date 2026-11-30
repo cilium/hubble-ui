@@ -10,6 +10,8 @@ type SpecialLabel string
 const (
 	ReservedLabelHost          ReservedLabel = "reserved:host"
 	ReservedLabelWorld         ReservedLabel = "reserved:world"
+	ReservedLabelWorldIPv4     ReservedLabel = "reserved:world-ipv4"
+	ReservedLabelWorldIPv6     ReservedLabel = "reserved:world-ipv6"
 	ReservedLabelHealth        ReservedLabel = "reserved:health"
 	ReservedLabelInit          ReservedLabel = "reserved:init"
 	ReservedLabelRemoteNode    ReservedLabel = "reserved:remote-node"
@@ -36,6 +38,10 @@ type LabelProps struct {
 	IsHealth        bool
 	IsPrometheus    bool
 	AppName         *string
+
+	// WorldName is the world label without its "reserved:" prefix: "world",
+	// "world-ipv4" or "world-ipv6". Empty when IsWorld is false.
+	WorldName string
 }
 
 func Props(labels []string) *LabelProps {
@@ -45,7 +51,12 @@ func Props(labels []string) *LabelProps {
 		k, v := LabelAsKeyValue(lbl, true)
 
 		props.IsHost = props.IsHost || k == string(ReservedLabelHost)
-		props.IsWorld = props.IsWorld || k == string(ReservedLabelWorld)
+		if isWorldLabel(k) {
+			props.IsWorld = true
+			if props.WorldName == "" {
+				props.WorldName = strings.TrimPrefix(k, "reserved:")
+			}
+		}
 		props.IsInit = props.IsInit || k == string(ReservedLabelInit)
 		props.IsHealth = props.IsHealth || k == string(ReservedLabelHealth)
 		props.IsRemoteNode = props.IsRemoteNode || k == string(
@@ -67,6 +78,20 @@ func Props(labels []string) *LabelProps {
 	}
 
 	return props
+}
+
+// isWorldLabel reports whether k is a world label. Dual-stack clusters label
+// world traffic reserved:world-ipv4 / reserved:world-ipv6 instead of
+// reserved:world.
+func isWorldLabel(k string) bool {
+	switch k {
+	case string(ReservedLabelWorld),
+		string(ReservedLabelWorldIPv4),
+		string(ReservedLabelWorldIPv6):
+		return true
+	}
+
+	return false
 }
 
 func LabelAsKeyValue(lbl string, normalize bool) (string, string) {
