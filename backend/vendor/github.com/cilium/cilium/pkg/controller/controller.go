@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
-	stdtime "time"
+	stdtime "time" //nolint:depguard // see the stdtime.After call below
 
 	"github.com/cilium/hive/cell"
 
@@ -367,8 +367,7 @@ func (c *controller) runController() {
 				err = NewExitReason("controller context canceled")
 			}
 
-			var exitReason ExitReason
-			if errors.As(err, &exitReason) {
+			if exitReason, ok := errors.AsType[ExitReason](err); ok {
 				// This is actually not an error case, but it causes an exit
 				c.recordSuccess(params.Health)
 				c.lastError = exitReason // This will be shown in the controller status
@@ -431,6 +430,9 @@ func (c *controller) runController() {
 
 		case <-c.update:
 			// update channel is never closed
+		// Deliberately the stdlib timer rather than pkg/time: interval can be
+		// math.MaxInt64 to mean "wait for the next update", and pkg/time.After
+		// would shorten it to option.MaxInternalTimerDelay during testing.
 		case <-stdtime.After(interval):
 			// timer channel is not yet closed
 		case <-c.trigger:

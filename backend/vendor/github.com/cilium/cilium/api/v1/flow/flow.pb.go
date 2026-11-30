@@ -625,9 +625,10 @@ const (
 	DropReason_INVALID_TC_BUFFER                                     DropReason = 184
 	DropReason_NO_SID                                                DropReason = 185
 	// Deprecated: Marked as deprecated in flow/flow.proto.
-	DropReason_MISSING_SRV6_STATE                 DropReason = 186
-	DropReason_NAT46                              DropReason = 187
-	DropReason_NAT64                              DropReason = 188
+	DropReason_MISSING_SRV6_STATE DropReason = 186
+	DropReason_NAT46              DropReason = 187
+	DropReason_NAT64              DropReason = 188
+	// Deprecated: Marked as deprecated in flow/flow.proto.
 	DropReason_AUTH_REQUIRED                      DropReason = 189
 	DropReason_CT_NO_MAP_FOUND                    DropReason = 190
 	DropReason_SNAT_NO_MAP_FOUND                  DropReason = 191
@@ -1523,8 +1524,9 @@ type Flow struct {
 	//
 	// Deprecated: Marked as deprecated in flow/flow.proto.
 	DropReason uint32 `protobuf:"varint,3,opt,name=drop_reason,json=dropReason,proto3" json:"drop_reason,omitempty"`
-	// auth_type is the authentication type specified for the flow in Cilium Network Policy.
-	// Only set on policy verdict events.
+	// auth_type is deprecated and no longer set.
+	//
+	// Deprecated: Marked as deprecated in flow/flow.proto.
 	AuthType AuthType `protobuf:"varint,35,opt,name=auth_type,json=authType,proto3,enum=flow.AuthType" json:"auth_type,omitempty"`
 	// l2
 	Ethernet *Ethernet `protobuf:"bytes,4,opt,name=ethernet,proto3" json:"ethernet,omitempty"`
@@ -1574,6 +1576,17 @@ type Flow struct {
 	IpTraceId *IPTraceID `protobuf:"bytes,40,opt,name=ip_trace_id,json=ipTraceId,proto3" json:"ip_trace_id,omitempty"`
 	// only applicable to Verdict = DROPPED.
 	DropReasonDesc DropReason `protobuf:"varint,25,opt,name=drop_reason_desc,json=dropReasonDesc,proto3,enum=flow.DropReason" json:"drop_reason_desc,omitempty"`
+	// ext_error is the extended error code reported by the datapath alongside
+	// the primary drop reason (see DropNotify.ExtError in pkg/monitor). It
+	// provides additional context for the drop (for example, the BPF FIB
+	// lookup result for DROP_NO_FIB). Only applicable to Verdict = DROPPED.
+	ExtError int32 `protobuf:"varint,42,opt,name=ext_error,json=extError,proto3" json:"ext_error,omitempty"`
+	// ext_drop_reason_desc is the human-readable extended drop reason
+	// combining drop_reason_desc with ext_error (equivalent to the string
+	// produced by cilium monitor's DropReasonExt). Only set for drops
+	// reported via DropNotify; not populated for policy verdict denials,
+	// which carry their reason in drop_reason_desc.
+	ExtDropReasonDesc string `protobuf:"bytes,43,opt,name=ext_drop_reason_desc,json=extDropReasonDesc,proto3" json:"ext_drop_reason_desc,omitempty"`
 	// is_reply indicates that this was a packet (L4) or message (L7) in the
 	// reply direction. May be absent (in which case it is unknown whether it
 	// is a reply or not).
@@ -1692,6 +1705,7 @@ func (x *Flow) GetDropReason() uint32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in flow/flow.proto.
 func (x *Flow) GetAuthType() AuthType {
 	if x != nil {
 		return x.AuthType
@@ -1859,6 +1873,20 @@ func (x *Flow) GetDropReasonDesc() DropReason {
 		return x.DropReasonDesc
 	}
 	return DropReason_DROP_REASON_UNKNOWN
+}
+
+func (x *Flow) GetExtError() int32 {
+	if x != nil {
+		return x.ExtError
+	}
+	return 0
+}
+
+func (x *Flow) GetExtDropReasonDesc() string {
+	if x != nil {
+		return x.ExtDropReasonDesc
+	}
+	return ""
 }
 
 func (x *Flow) GetIsReply() *wrapperspb.BoolValue {
@@ -2469,9 +2497,11 @@ type Endpoint struct {
 	ClusterName string                 `protobuf:"bytes,7,opt,name=cluster_name,json=clusterName,proto3" json:"cluster_name,omitempty"`
 	Namespace   string                 `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	// labels in `foo=bar` format.
-	Labels        []string    `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty"`
-	PodName       string      `protobuf:"bytes,5,opt,name=pod_name,json=podName,proto3" json:"pod_name,omitempty"`
-	Workloads     []*Workload `protobuf:"bytes,6,rep,name=workloads,proto3" json:"workloads,omitempty"`
+	Labels    []string    `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty"`
+	PodName   string      `protobuf:"bytes,5,opt,name=pod_name,json=podName,proto3" json:"pod_name,omitempty"`
+	Workloads []*Workload `protobuf:"bytes,6,rep,name=workloads,proto3" json:"workloads,omitempty"`
+	// pod_uid is the Kubernetes UID of the Pod represented by this endpoint.
+	PodUid        string `protobuf:"bytes,8,opt,name=pod_uid,json=podUid,proto3" json:"pod_uid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2553,6 +2583,13 @@ func (x *Endpoint) GetWorkloads() []*Workload {
 		return x.Workloads
 	}
 	return nil
+}
+
+func (x *Endpoint) GetPodUid() string {
+	if x != nil {
+		return x.PodUid
+	}
+	return ""
 }
 
 type Workload struct {
@@ -3945,16 +3982,13 @@ type DNS struct {
 	// List of CNames in the DNS response.
 	Cnames []string `protobuf:"bytes,4,rep,name=cnames,proto3" json:"cnames,omitempty"`
 	// Corresponds to DNSDataSource defined in:
-	//
-	//	https://github.com/cilium/cilium/blob/04f3889d627774f79e56d14ddbc165b3169e2d01/pkg/proxy/accesslog/record.go#L253
+	//   https://github.com/cilium/cilium/blob/04f3889d627774f79e56d14ddbc165b3169e2d01/pkg/proxy/accesslog/record.go#L253
 	ObservationSource string `protobuf:"bytes,5,opt,name=observation_source,json=observationSource,proto3" json:"observation_source,omitempty"`
 	// Return code of the DNS request defined in:
-	//
-	//	https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml#dns-parameters-6
+	//   https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml#dns-parameters-6
 	Rcode uint32 `protobuf:"varint,6,opt,name=rcode,proto3" json:"rcode,omitempty"`
 	// String representation of qtypes defined in:
-	//
-	//	https://tools.ietf.org/html/rfc1035#section-3.2.3
+	//   https://tools.ietf.org/html/rfc1035#section-3.2.3
 	Qtypes []string `protobuf:"bytes,7,rep,name=qtypes,proto3" json:"qtypes,omitempty"`
 	// String representation of rrtypes defined in:
 	// https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml#dns-parameters-4
@@ -5515,15 +5549,15 @@ var File_flow_flow_proto protoreflect.FileDescriptor
 
 const file_flow_flow_proto_rawDesc = "" +
 	"\n" +
-	"\x0fflow/flow.proto\x12\x04flow\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x10\n" +
+	"\x0fflow/flow.proto\x12\x04flow\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x91\x11\n" +
 	"\x04Flow\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x12\n" +
 	"\x04uuid\x18\" \x01(\tR\x04uuid\x12'\n" +
 	"\aemitter\x18) \x01(\v2\r.flow.EmitterR\aemitter\x12'\n" +
 	"\averdict\x18\x02 \x01(\x0e2\r.flow.VerdictR\averdict\x12#\n" +
 	"\vdrop_reason\x18\x03 \x01(\rB\x02\x18\x01R\n" +
-	"dropReason\x12+\n" +
-	"\tauth_type\x18# \x01(\x0e2\x0e.flow.AuthTypeR\bauthType\x12*\n" +
+	"dropReason\x12/\n" +
+	"\tauth_type\x18# \x01(\x0e2\x0e.flow.AuthTypeB\x02\x18\x01R\bauthType\x12*\n" +
 	"\bethernet\x18\x04 \x01(\v2\x0e.flow.EthernetR\bethernet\x12\x18\n" +
 	"\x02IP\x18\x05 \x01(\v2\b.flow.IPR\x02IP\x12\x1c\n" +
 	"\x02l4\x18\x06 \x01(\v2\f.flow.Layer4R\x02l4\x12$\n" +
@@ -5549,7 +5583,9 @@ const file_flow_flow_proto_rawDesc = "" +
 	"\ftrace_reason\x18$ \x01(\x0e2\x11.flow.TraceReasonR\vtraceReason\x12\"\n" +
 	"\x04file\x18& \x01(\v2\x0e.flow.FileInfoR\x04file\x12/\n" +
 	"\vip_trace_id\x18( \x01(\v2\x0f.flow.IPTraceIDR\tipTraceId\x12:\n" +
-	"\x10drop_reason_desc\x18\x19 \x01(\x0e2\x10.flow.DropReasonR\x0edropReasonDesc\x125\n" +
+	"\x10drop_reason_desc\x18\x19 \x01(\x0e2\x10.flow.DropReasonR\x0edropReasonDesc\x12\x1b\n" +
+	"\text_error\x18* \x01(\x05R\bextError\x12/\n" +
+	"\x14ext_drop_reason_desc\x18+ \x01(\tR\x11extDropReasonDesc\x125\n" +
 	"\bis_reply\x18\x1a \x01(\v2\x1a.google.protobuf.BoolValueR\aisReply\x12G\n" +
 	"\x13debug_capture_point\x18\x1b \x01(\x0e2\x17.flow.DebugCapturePointR\x11debugCapturePoint\x124\n" +
 	"\tinterface\x18\x1c \x01(\v2\x16.flow.NetworkInterfaceR\tinterface\x12\x1d\n" +
@@ -5601,7 +5637,7 @@ const file_flow_flow_proto_rawDesc = "" +
 	"\fTraceContext\x12)\n" +
 	"\x06parent\x18\x01 \x01(\v2\x11.flow.TraceParentR\x06parent\"(\n" +
 	"\vTraceParent\x12\x19\n" +
-	"\btrace_id\x18\x01 \x01(\tR\atraceId\"\xd8\x01\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\"\xf1\x01\n" +
 	"\bEndpoint\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\rR\x02ID\x12\x1a\n" +
 	"\bidentity\x18\x02 \x01(\rR\bidentity\x12!\n" +
@@ -5609,7 +5645,8 @@ const file_flow_flow_proto_rawDesc = "" +
 	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x12\x16\n" +
 	"\x06labels\x18\x04 \x03(\tR\x06labels\x12\x19\n" +
 	"\bpod_name\x18\x05 \x01(\tR\apodName\x12,\n" +
-	"\tworkloads\x18\x06 \x03(\v2\x0e.flow.WorkloadR\tworkloads\"2\n" +
+	"\tworkloads\x18\x06 \x03(\v2\x0e.flow.WorkloadR\tworkloads\x12\x17\n" +
+	"\apod_uid\x18\b \x01(\tR\x06podUid\"2\n" +
 	"\bWorkload\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\"w\n" +
@@ -5923,7 +5960,7 @@ const file_flow_flow_proto_rawDesc = "" +
 	"\n" +
 	"\x06TRACED\x10\x06\x12\x0e\n" +
 	"\n" +
-	"TRANSLATED\x10\a*\xe5\x11\n" +
+	"TRANSLATED\x10\a*\xe9\x11\n" +
 	"\n" +
 	"DropReason\x12\x17\n" +
 	"\x13DROP_REASON_UNKNOWN\x10\x00\x12\x1b\n" +
@@ -5986,8 +6023,8 @@ const file_flow_flow_proto_rawDesc = "" +
 	"\n" +
 	"\x05NAT46\x10\xbb\x01\x12\n" +
 	"\n" +
-	"\x05NAT64\x10\xbc\x01\x12\x12\n" +
-	"\rAUTH_REQUIRED\x10\xbd\x01\x12\x14\n" +
+	"\x05NAT64\x10\xbc\x01\x12\x16\n" +
+	"\rAUTH_REQUIRED\x10\xbd\x01\x1a\x02\b\x01\x12\x14\n" +
 	"\x0fCT_NO_MAP_FOUND\x10\xbe\x01\x12\x16\n" +
 	"\x11SNAT_NO_MAP_FOUND\x10\xbf\x01\x12\x17\n" +
 	"\x12INVALID_CLUSTER_ID\x10\xc0\x01\x12'\n" +

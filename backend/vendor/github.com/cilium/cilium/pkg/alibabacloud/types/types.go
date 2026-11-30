@@ -6,6 +6,7 @@ package types
 import (
 	iputil "github.com/cilium/cilium/pkg/ip"
 	ipamTypes "github.com/cilium/cilium/pkg/ipam/types"
+	"github.com/cilium/cilium/pkg/mac"
 )
 
 // SecurityGroup is the representation of an AlibabaCloud Security Group
@@ -94,7 +95,7 @@ type ENI struct {
 	// MACAddress is the mac address of the ENI
 	//
 	// +optional
-	MACAddress string `json:"mac-address,omitempty"`
+	MACAddress mac.MAC `json:"mac-address,omitzero"`
 
 	// Type is the ENI type Primary or Secondary
 	//
@@ -114,7 +115,7 @@ type ENI struct {
 	// VPC is the vpc to which the ENI belongs
 	//
 	// +optional
-	VPC VPC `json:"vpc,omitempty"`
+	VPC VPC `json:"vpc,omitzero"`
 
 	// ZoneID is the zone to which the ENI belongs
 	//
@@ -124,7 +125,7 @@ type ENI struct {
 	// VSwitch is the vSwitch the ENI is using
 	//
 	// +optional
-	VSwitch VSwitch `json:"vswitch,omitempty"`
+	VSwitch VSwitch `json:"vswitch,omitzero"`
 
 	// PrimaryIPAddress is the primary IP on ENI
 	//

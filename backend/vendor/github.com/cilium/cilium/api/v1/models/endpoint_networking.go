@@ -10,6 +10,8 @@ import (
 	stderrors "errors"
 	"strconv"
 
+	"github.com/cilium/cilium/pkg/mac"
+
 	"github.com/go-openapi/errors"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/jsonutils"
@@ -31,7 +33,7 @@ type EndpointNetworking struct {
 	HostAddressing *NodeAddressing `json:"host-addressing,omitempty"`
 
 	// MAC address
-	HostMac string `json:"host-mac,omitempty"`
+	HostMac mac.MAC `json:"host-mac,omitzero"`
 
 	// Index of network device in host netns
 	InterfaceIndex int64 `json:"interface-index,omitempty"`
@@ -40,7 +42,7 @@ type EndpointNetworking struct {
 	InterfaceName string `json:"interface-name,omitempty"`
 
 	// MAC address
-	Mac string `json:"mac,omitempty"`
+	Mac mac.MAC `json:"mac,omitzero"`
 }
 
 // Validate validates this endpoint networking
@@ -139,7 +141,7 @@ func (m *EndpointNetworking) contextValidateAddressing(ctx context.Context, form
 		if m.Addressing[i] != nil {
 
 			if typeutils.IsZero(m.Addressing[i]) { // not required
-				return nil
+				continue
 			}
 
 			if err := m.Addressing[i].ContextValidate(ctx, formats); err != nil {

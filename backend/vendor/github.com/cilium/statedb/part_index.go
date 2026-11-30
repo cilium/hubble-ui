@@ -6,10 +6,32 @@ package statedb
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
+	"sync"
 
 	"github.com/cilium/statedb/index"
 	"github.com/cilium/statedb/part"
 )
+
+const maxPooledVisitedEntries = 1024
+
+var visitedPool = sync.Pool{
+	New: func() any {
+		return make(map[uint64]struct{})
+	},
+}
+
+func getVisited() map[uint64]struct{} {
+	return visitedPool.Get().(map[uint64]struct{})
+}
+
+func putVisited(visited map[uint64]struct{}) {
+	if len(visited) > maxPooledVisitedEntries {
+		return
+	}
+	clear(visited)
+	visitedPool.Put(visited)
+}
 
 // Index implements the indexing of objects (FromObjects) and
 // querying of objects from the index (FromKey).
@@ -20,8 +42,8 @@ type Index[Obj any, Key any] struct {
 	Name string
 
 	// FromObject extracts key(s) from the object. The key set
-	// can contain 0, 1 or more keys. Must contain exactly one
-	// key for primary indices.
+	// can contain 0, 1 or more keys. Primary indices may contain
+	// zero or one key; an object with zero keys is not indexed.
 	FromObject func(obj Obj) index.KeySet
 
 	// FromKey converts the index key into a raw key.
@@ -49,6 +71,9 @@ func (i Index[Obj, Key]) isUnique() bool {
 
 // fromString implements Indexer.
 func (i Index[Obj, Key]) fromString(s string) (index.Key, error) {
+	if i.FromString == nil {
+		return nil, fmt.Errorf("index %q does not support string queries", i.Name)
+	}
 	return i.FromString(s)
 }
 
@@ -70,11 +95,15 @@ func (i Index[Obj, Key]) Query(key Key) Query[Obj] {
 	}
 }
 
-func (i Index[Obj, Key]) QueryFromObject(obj Obj) Query[Obj] {
+func (i Index[Obj, Key]) QueryFromObject(obj Obj) (Query[Obj], bool) {
+	key, ok := i.objectToKey(obj)
+	if !ok {
+		return Query[Obj]{}, false
+	}
 	return Query[Obj]{
 		index: i.Name,
-		key:   i.FromObject(obj).First(),
-	}
+		key:   key,
+	}, true
 }
 
 // QueryFromKey constructs a query against the index using the given
@@ -87,8 +116,16 @@ func (i Index[Obj, Key]) QueryFromKey(key index.Key) Query[Obj] {
 	}
 }
 
-func (i Index[Obj, Key]) ObjectToKey(obj Obj) index.Key {
-	return i.FromObject(obj).First()
+func (i Index[Obj, Key]) ObjectToKey(obj Obj) (index.Key, bool) {
+	return i.objectToKey(obj)
+}
+
+func (i Index[Obj, Key]) objectToKey(obj Obj) (index.Key, bool) {
+	keys := i.FromObject(obj)
+	if keys.Len() > 1 {
+		panic("primary index must return at most one key")
+	}
+	return keys.First()
 }
 
 // newTableIndex constructs a new instance of this index type.
@@ -118,13 +155,17 @@ func (r *partIndex) list(key index.Key) (tableIndexIterator, <-chan struct{}) {
 	return partList(r.unique, &r.tree, key)
 }
 
+func (r *partIndex) listNoWatch(key index.Key) tableIndexIterator {
+	return partListNoWatch(r.unique, &r.tree, key)
+}
+
 var emptyTableIndexIterator = &singletonTableIndexIterator{}
 
 func partList(unique bool, tree part.Ops[object], key index.Key) (tableIndexIterator, <-chan struct{}) {
 	if unique {
 		// Unique index means that there can be only a single matching object.
 		// Doing a Get() is more efficient than constructing an iterator.
-		obj, watch, ok := tree.Get(key)
+		obj, watch, ok := tree.GetWatch(key)
 		if ok {
 			return &singletonTableIndexIterator{key, obj}, watch
 		}
@@ -137,8 +178,22 @@ func partList(unique bool, tree part.Ops[object], key index.Key) (tableIndexIter
 	// form <secondary key><primary key><secondary key length>, and thus the
 	// iteration will continue until key length mismatches, e.g. we hit a
 	// longer key sharing the same prefix.
-	iter, watch := tree.Prefix(key)
+	iter, watch := tree.PrefixWatch(key)
 	return newNonUniquePartIterator(iter, false, key), watch
+}
+
+func partListNoWatch(unique bool, tree part.Ops[object], key index.Key) tableIndexIterator {
+	if unique {
+		obj, ok := tree.Get(key)
+		if ok {
+			return &singletonTableIndexIterator{key, obj}
+		}
+		return emptyTableIndexIterator
+	}
+
+	key = encodeNonUniqueBytes(key)
+	iter := tree.Prefix(key)
+	return newNonUniquePartIterator(iter, false, key)
 }
 
 // rootWatch implements tableIndex.
@@ -146,30 +201,40 @@ func (r *partIndex) rootWatch() <-chan struct{} {
 	return r.tree.RootWatch()
 }
 
-func (r *partIndex) objectToKey(obj object) index.Key {
-	return r.objectToKeys(obj).First()
+func (r *partIndex) objectToKey(obj object) (index.Key, bool) {
+	keys := r.objectToKeys(obj)
+	if keys.Len() > 1 {
+		panic("primary index must return at most one key")
+	}
+	return keys.First()
 }
 
 func (r *partIndex) commit() (tableIndex, tableIndexTxnNotify) {
 	return r, nil
 }
 
+func (r *partIndex) abort() {}
+
 // get implements tableIndex.
 func (r *partIndex) get(ikey index.Key) (iobj object, watch <-chan struct{}, found bool) {
 	return partGet(r.unique, &r.tree, ikey)
+}
+
+func (r *partIndex) getNoWatch(ikey index.Key) (iobj object, found bool) {
+	return partGetNoWatch(r.unique, &r.tree, ikey)
 }
 
 func partGet(unique bool, tree part.Ops[object], ikey index.Key) (iobj object, watch <-chan struct{}, found bool) {
 	searchKey := ikey
 	if unique {
 		// On a unique index we can do a direct get rather than a prefix search.
-		return tree.Get(searchKey)
+		return tree.GetWatch(searchKey)
 	}
 
 	searchKey = encodeNonUniqueBytes(searchKey)
 
 	// For a non-unique index we need to do a prefix search.
-	iter, watch := tree.Prefix(searchKey)
+	iter, watch := tree.PrefixWatch(searchKey)
 	for {
 		var key []byte
 		key, iobj, found = iter.Next()
@@ -185,6 +250,23 @@ func partGet(unique bool, tree part.Ops[object], ikey index.Key) (iobj object, w
 	return iobj, watch, found
 }
 
+func partGetNoWatch(unique bool, tree part.Ops[object], ikey index.Key) (iobj object, found bool) {
+	searchKey := ikey
+	if unique {
+		return tree.Get(searchKey)
+	}
+
+	searchKey = encodeNonUniqueBytes(searchKey)
+	iter := tree.Prefix(searchKey)
+	for {
+		var key []byte
+		key, iobj, found = iter.Next()
+		if !found || nonUniqueKey(key).secondaryLen() == len(searchKey) {
+			return
+		}
+	}
+}
+
 // len implements tableIndex.
 func (r *partIndex) len() int {
 	return r.tree.Len()
@@ -194,25 +276,48 @@ func (r *partIndex) all() (tableIndexIterator, <-chan struct{}) {
 	return &r.tree, r.rootWatch()
 }
 
+func (r *partIndex) allNoWatch() tableIndexIterator {
+	return &r.tree
+}
+
 // prefix implements tableIndex.
 func (r *partIndex) prefix(ikey index.Key) (tableIndexIterator, <-chan struct{}) {
 	return partPrefix(r.unique, &r.tree, ikey)
+}
+
+func (r *partIndex) prefixNoWatch(ikey index.Key) tableIndexIterator {
+	return partPrefixNoWatch(r.unique, &r.tree, ikey)
 }
 
 func partPrefix(unique bool, tree part.Ops[object], key index.Key) (tableIndexIterator, <-chan struct{}) {
 	if !unique {
 		key = encodeNonUniqueBytes(key)
 	}
-	iter, watch := tree.Prefix(key)
+	iter, watch := tree.PrefixWatch(key)
 	if unique {
 		return iter, watch
 	}
 	return newNonUniquePartIterator(iter, true, key), watch
 }
 
+func partPrefixNoWatch(unique bool, tree part.Ops[object], key index.Key) tableIndexIterator {
+	if !unique {
+		key = encodeNonUniqueBytes(key)
+	}
+	iter := tree.Prefix(key)
+	if unique {
+		return &iter
+	}
+	return newNonUniquePartIterator(iter, true, key)
+}
+
 // lowerBound implements tableIndexTxn.
 func (r *partIndex) lowerBound(ikey index.Key) (tableIndexIterator, <-chan struct{}) {
 	return partLowerBound(r.unique, &r.tree, ikey), r.rootWatch()
+}
+
+func (r *partIndex) lowerBoundNoWatch(ikey index.Key) tableIndexIterator {
+	return partLowerBound(r.unique, &r.tree, ikey)
 }
 
 // lowerBoundNext implements tableIndexTxn.
@@ -225,6 +330,17 @@ func (r *partIndex) lowerBoundNext(key index.Key) (func() ([]byte, object, bool)
 		return iter.Next, r.rootWatch()
 	}
 	return newNonUniqueLowerBoundPartIterator(iter, key).Next, r.rootWatch()
+}
+
+func (r *partIndex) lowerBoundNextNoWatch(key index.Key) func() ([]byte, object, bool) {
+	if !r.unique {
+		key = encodeNonUniqueBytes(key)
+	}
+	iter := r.tree.LowerBound(key)
+	if r.unique {
+		return iter.Next
+	}
+	return newNonUniqueLowerBoundPartIterator(iter, key).Next
 }
 
 func partLowerBound(unique bool, tree part.Ops[object], key index.Key) tableIndexIterator {
@@ -259,16 +375,39 @@ func (r *partIndexTxn) all() (tableIndexIterator, <-chan struct{}) {
 	return &snapshot, r.rootWatch()
 }
 
+func (r *partIndexTxn) allNoWatch() tableIndexIterator {
+	snapshot := r.tx.Clone()
+	return &snapshot
+}
+
 // list implements tableIndexTxn.
 func (r *partIndexTxn) list(ikey index.Key) (tableIndexIterator, <-chan struct{}) {
+	if r.unique {
+		// A unique list is a Get() and the result does not refer to the
+		// tree, so no snapshot is needed.
+		return partList(true, r.tx, ikey)
+	}
 	snapshot := r.tx.Clone()
-	return partList(r.unique, &snapshot, ikey)
+	return partList(false, &snapshot, ikey)
+}
+
+func (r *partIndexTxn) listNoWatch(ikey index.Key) tableIndexIterator {
+	if r.unique {
+		return partListNoWatch(true, r.tx, ikey)
+	}
+	snapshot := r.tx.Clone()
+	return partListNoWatch(false, &snapshot, ikey)
 }
 
 // lowerBound implements tableIndexTxn.
 func (r *partIndexTxn) lowerBound(ikey index.Key) (tableIndexIterator, <-chan struct{}) {
 	snapshot := r.tx.Clone()
 	return partLowerBound(r.unique, &snapshot, ikey), r.rootWatch()
+}
+
+func (r *partIndexTxn) lowerBoundNoWatch(ikey index.Key) tableIndexIterator {
+	snapshot := r.tx.Clone()
+	return partLowerBound(r.unique, &snapshot, ikey)
 }
 
 // lowerBoundNext implements tableIndexTxn.
@@ -282,6 +421,18 @@ func (r *partIndexTxn) lowerBoundNext(key index.Key) (func() ([]byte, object, bo
 		return iter.Next, r.rootWatch()
 	}
 	return newNonUniqueLowerBoundPartIterator(iter, key).Next, r.rootWatch()
+}
+
+func (r *partIndexTxn) lowerBoundNextNoWatch(key index.Key) func() ([]byte, object, bool) {
+	if !r.unique {
+		key = encodeNonUniqueBytes(key)
+	}
+	snapshot := r.tx.Clone()
+	iter := snapshot.LowerBound(key)
+	if r.unique {
+		return iter.Next
+	}
+	return newNonUniqueLowerBoundPartIterator(iter, key).Next
 }
 
 // rootWatch implements tableIndexTxn.
@@ -300,6 +451,13 @@ func (r *partIndexTxn) commit() (tableIndex, tableIndexTxnNotify) {
 	}, r
 }
 
+// abort implements tableIndexTxn.
+func (r *partIndexTxn) abort() {
+	// The transaction is stored in the [partIndex] that is shared with
+	// the committed root. Drop it to not retain the aborted changes.
+	r.tx = nil
+}
+
 // delete implements tableIndexTxn.
 func (r *partIndexTxn) delete(key index.Key) (old object, hadOld bool) {
 	return r.tx.Delete(key)
@@ -310,9 +468,17 @@ func (r *partIndexTxn) get(key index.Key) (iobj object, watch <-chan struct{}, o
 	return partGet(r.unique, r.tx, key)
 }
 
+func (r *partIndexTxn) getNoWatch(key index.Key) (iobj object, ok bool) {
+	return partGetNoWatch(r.unique, r.tx, key)
+}
+
 // insert implements tableIndexTxn.
 func (r *partIndexTxn) insert(key index.Key, obj object) (old object, hadOld bool, watch <-chan struct{}) {
 	return r.tx.InsertWatch(key, obj)
+}
+
+func (r *partIndexTxn) insertNoWatch(key index.Key, obj object) (old object, hadOld bool) {
+	return r.tx.Insert(key, obj)
 }
 
 // len implements tableIndexTxn.
@@ -323,6 +489,10 @@ func (r *partIndexTxn) len() int {
 // modify implements tableIndexTxn.
 func (r *partIndexTxn) modify(key index.Key, obj object, mod func(old, new object) object) (old object, newObj object, hadOld bool, watch <-chan struct{}) {
 	return r.tx.ModifyWatch(key, obj, mod)
+}
+
+func (r *partIndexTxn) modifyNoWatch(key index.Key, obj object, mod func(old, new object) object) (old object, newObj object, hadOld bool) {
+	return r.tx.Modify(key, obj, mod)
 }
 
 // notify implements tableIndexTxn.
@@ -339,8 +509,17 @@ func (r *partIndexTxn) prefix(ikey index.Key) (tableIndexIterator, <-chan struct
 	return partPrefix(r.unique, &snapshot, ikey)
 }
 
-func (r *partIndexTxn) objectToKey(obj object) index.Key {
-	return r.objectToKeys(obj).First()
+func (r *partIndexTxn) prefixNoWatch(ikey index.Key) tableIndexIterator {
+	snapshot := r.tx.Clone()
+	return partPrefixNoWatch(r.unique, &snapshot, ikey)
+}
+
+func (r *partIndexTxn) objectToKey(obj object) (index.Key, bool) {
+	keys := r.objectToKeys(obj)
+	if keys.Len() > 1 {
+		panic("primary index must return at most one key")
+	}
+	return keys.First()
 }
 
 // reindex implements tableIndexTxn.
@@ -473,6 +652,17 @@ func (k nonUniqueKey) encodedSecondary() []byte {
 	return k[:k.secondaryLen()]
 }
 
+// markVisited adds the object's table revision to the visited set. Revisions
+// are unique within a table, so this identifies an object across its index keys.
+// Returns false if it was already visited.
+func markVisited(visited map[uint64]struct{}, revision uint64) bool {
+	if _, found := visited[revision]; found {
+		return false
+	}
+	visited[revision] = struct{}{}
+	return true
+}
+
 type nonUniquePartIterator struct {
 	iter         part.Iterator[object]
 	prefixSearch bool
@@ -481,7 +671,7 @@ type nonUniquePartIterator struct {
 
 // All implements tableIndexIterator.
 func (it *nonUniquePartIterator) All(yield func([]byte, object) bool) {
-	var visited map[string]struct{}
+	var visited map[uint64]struct{}
 	if it.prefixSearch {
 		// When prefix searching, keep track of objects we've already seen as
 		// multiple keys in non-unique index may map to a single object.
@@ -490,7 +680,8 @@ func (it *nonUniquePartIterator) All(yield func([]byte, object) bool) {
 		//
 		// This of course makes iterating over a non-unique index with a prefix
 		// (or lowerbound search) about 20x slower than normal!
-		visited = map[string]struct{}{}
+		visited = getVisited()
+		defer putVisited(visited)
 	}
 	for key, iobj := range it.iter.All {
 		nuk := nonUniqueKey(key)
@@ -506,15 +697,12 @@ func (it *nonUniquePartIterator) All(yield func([]byte, object) bool) {
 		}
 
 		if it.prefixSearch {
-			primary := nuk.encodedPrimary()
-
 			// When doing a prefix search on a non-unique index we may see the
 			// same object multiple times since multiple keys may point it.
 			// Skip if we've already seen this object.
-			if _, found := visited[string(primary)]; found {
+			if !markVisited(visited, iobj.revision) {
 				continue
 			}
-			visited[string(primary)] = struct{}{}
 		}
 
 		if !yield(key, iobj) {
@@ -561,12 +749,14 @@ type nonUniqueLowerBoundPartIterator struct {
 
 	// Keep track of objects we've already seen as multiple keys in non-unique
 	// index may map to a single object. Only used by Next().
-	visited map[string]struct{}
+	visited map[uint64]struct{}
+	done    bool
 }
 
 // All implements tableIndexIterator.
 func (it *nonUniqueLowerBoundPartIterator) All(yield func([]byte, object) bool) {
-	visited := map[string]struct{}{}
+	visited := getVisited()
+	defer putVisited(visited)
 	for key, iobj := range it.iter.All {
 		// With a non-unique index we have a composite key <secondary><primary><secondary len>.
 		// This means we need to check every key that it's larger or equal to the search key.
@@ -574,11 +764,9 @@ func (it *nonUniqueLowerBoundPartIterator) All(yield func([]byte, object) bool) 
 		nuk := nonUniqueKey(key)
 		secondary := nuk.encodedSecondary()
 		if bytes.Compare(secondary, it.searchKey) >= 0 {
-			primary := nuk.encodedPrimary()
-			if _, found := visited[string(primary)]; found {
+			if !markVisited(visited, iobj.revision) {
 				continue
 			}
-			visited[string(primary)] = struct{}{}
 
 			if !yield(key, iobj) {
 				return
@@ -588,12 +776,18 @@ func (it *nonUniqueLowerBoundPartIterator) All(yield func([]byte, object) bool) 
 }
 
 func (it *nonUniqueLowerBoundPartIterator) Next() ([]byte, object, bool) {
+	if it.done {
+		return nil, object{}, false
+	}
 	if it.visited == nil {
-		it.visited = map[string]struct{}{}
+		it.visited = getVisited()
 	}
 	for {
 		key, obj, ok := it.iter.Next()
 		if !ok {
+			putVisited(it.visited)
+			it.visited = nil
+			it.done = true
 			return nil, object{}, false
 		}
 
@@ -603,11 +797,9 @@ func (it *nonUniqueLowerBoundPartIterator) Next() ([]byte, object, bool) {
 		nuk := nonUniqueKey(key)
 		secondary := nuk.encodedSecondary()
 		if bytes.Compare(secondary, it.searchKey) >= 0 {
-			primary := nuk.encodedPrimary()
-			if _, found := it.visited[string(primary)]; found {
+			if !markVisited(it.visited, obj.revision) {
 				continue
 			}
-			it.visited[string(primary)] = struct{}{}
 
 			return key, obj, true
 		}

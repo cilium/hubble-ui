@@ -6,6 +6,7 @@ package types
 import (
 	iputil "github.com/cilium/cilium/pkg/ip"
 	"github.com/cilium/cilium/pkg/ipam/types"
+	"github.com/cilium/cilium/pkg/mac"
 )
 
 const (
@@ -55,13 +56,6 @@ type AzureAddress struct {
 	// +optional
 	IP iputil.Addr `json:"ip,omitzero"`
 
-	// Subnet is the subnet the address belongs to.
-	//
-	// Deprecated: use AzureInterface.Subnet.ID. Populated as a mirror for one
-	// release so external consumers of CiliumNode.Status.Azure can migrate.
-	// TODO(https://github.com/cilium/cilium/issues/46074): remove once the migration window closes.
-	Subnet string `json:"subnet,omitempty"`
-
 	// State is the provisioning state of the address
 	State string `json:"state,omitempty"`
 }
@@ -105,7 +99,7 @@ type AzureInterface struct {
 	// MAC is the mac address
 	//
 	// +optional
-	MAC string `json:"mac,omitempty"`
+	MAC mac.MAC `json:"mac,omitzero"`
 
 	// State is the provisioning state
 	//
@@ -132,15 +126,6 @@ type AzureInterface struct {
 	//
 	// +optional
 	Gateway iputil.Addr `json:"gateway"`
-
-	// CIDR is the range that the interface belongs to.
-	//
-	// Deprecated: use Subnet.CIDR. Retained for one release so agent/operator
-	// rolling upgrades work in either order.
-	// TODO(https://github.com/cilium/cilium/issues/46074): remove once the migration window closes.
-	//
-	// +optional
-	CIDR iputil.Prefix `json:"cidr,omitzero"`
 }
 
 func (a *AzureInterface) DeepCopyInterface() types.Interface {

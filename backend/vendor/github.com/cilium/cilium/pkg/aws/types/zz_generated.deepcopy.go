@@ -58,6 +58,7 @@ func (in *AwsVPC) DeepCopy() *AwsVPC {
 func (in *ENI) DeepCopyInto(out *ENI) {
 	*out = *in
 	in.IP.DeepCopyInto(&out.IP)
+	out.MAC = in.MAC
 	in.Subnet.DeepCopyInto(&out.Subnet)
 	in.VPC.DeepCopyInto(&out.VPC)
 	if in.Addresses != nil {
@@ -81,6 +82,7 @@ func (in *ENI) DeepCopyInto(out *ENI) {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
 	}
+	in.IPv6.DeepCopyInto(&out.IPv6)
 	if in.SecurityGroups != nil {
 		in, out := &in.SecurityGroups, &out.SecurityGroups
 		*out = make([]string, len(*in))

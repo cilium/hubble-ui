@@ -29,6 +29,7 @@ func (in *AzureAddress) DeepCopy() *AzureAddress {
 func (in *AzureInterface) DeepCopyInto(out *AzureInterface) {
 	*out = *in
 	in.IP.DeepCopyInto(&out.IP)
+	out.MAC = in.MAC
 	if in.Addresses != nil {
 		in, out := &in.Addresses, &out.Addresses
 		*out = make([]AzureAddress, len(*in))
@@ -38,7 +39,6 @@ func (in *AzureInterface) DeepCopyInto(out *AzureInterface) {
 	}
 	in.Subnet.DeepCopyInto(&out.Subnet)
 	in.Gateway.DeepCopyInto(&out.Gateway)
-	in.CIDR.DeepCopyInto(&out.CIDR)
 	return
 }
 

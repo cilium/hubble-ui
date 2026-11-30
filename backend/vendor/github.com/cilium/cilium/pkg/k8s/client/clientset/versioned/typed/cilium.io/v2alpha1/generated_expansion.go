@@ -5,16 +5,6 @@
 
 package v2alpha1
 
-type CiliumBGPAdvertisementExpansion interface{}
-
-type CiliumBGPClusterConfigExpansion interface{}
-
-type CiliumBGPNodeConfigExpansion interface{}
-
-type CiliumBGPNodeConfigOverrideExpansion interface{}
-
-type CiliumBGPPeerConfigExpansion interface{}
-
 type CiliumCIDRGroupExpansion interface{}
 
 type CiliumDatapathPluginExpansion interface{}
@@ -27,4 +17,10 @@ type CiliumL2AnnouncementPolicyExpansion interface{}
 
 type CiliumLoadBalancerIPPoolExpansion interface{}
 
+type CiliumNetworkDriverClusterConfigExpansion interface{}
+
+type CiliumNetworkDriverNodeConfigExpansion interface{}
+
 type CiliumPodIPPoolExpansion interface{}
+
+type CiliumResourceIPPoolExpansion interface{}

@@ -172,9 +172,6 @@ const (
 	// L4PolicyID is the identifier of a L4 Policy
 	L4PolicyID = "PolicyID.L4"
 
-	// AuthType is an enum for the type of authentication required, if any.
-	AuthType = "AuthType"
-
 	// IsRedirect is a boolean for if the entry is a redirect or not
 	IsRedirect = "IsRedirect"
 
@@ -633,6 +630,15 @@ const (
 
 	// XDSCurrentVersion is the current version of an xDS resource.
 	XDSCurrentVersion = "xdsCurrentVersion"
+
+	// XDSCurrentGeneration is the latest desired-state mutation generation for a node.
+	XDSCurrentGeneration = "xdsCurrentGeneration"
+
+	// XDSGeneration is an xDS mutation, wait, or response generation boundary.
+	XDSGeneration = "xdsGeneration"
+
+	// XDSRollbackGeneration is the generation boundary represented by a rollback lifecycle.
+	XDSRollbackGeneration = "xdsRollbackGeneration"
 
 	// XDSPushedVersion is the version of an xDS resource that has been pushed.
 	XDSPushedVersion = "xdsPushedVersion"
@@ -1585,6 +1591,10 @@ const (
 
 	ActualPrevInterval = "actualPrevInterval"
 
+	ExpectedDuration = "expectedDuration"
+
+	ElapsedDuration = "elapsedDuration"
+
 	NewInterval = "newInterval"
 
 	DeleteRatio = "deleteRatio"
@@ -1641,7 +1651,7 @@ const (
 
 	Output = "output"
 
-	RssKiB = "rssKiB"
+	RssBytes = "rssBytes"
 
 	BPFFSPath = "bpffsPath"
 
@@ -1938,5 +1948,15 @@ const (
 
 	CiliumDatapathPluginVersion = "datapathPluginVersion"
 
+	Attributes = "attributes"
+
+	DriverName = "driverName"
+
+	PodUID = "podUID"
+
+	ClaimUID = "claimUID"
+
 	PendingInitializers = "pendingInitializers"
+
+	VFCount = "vFCount"
 )
