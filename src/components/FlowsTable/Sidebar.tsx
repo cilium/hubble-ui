@@ -302,6 +302,12 @@ export const FlowsTableSidebar = memo<Props>(function FlowsTableSidebar(props) {
           <div className={css.body}>{flow.authTypeLabel}</div>
         </section>
       )}
+      {flow.isEncrypted && (
+        <section className={css.block}>
+          <span className={css.title}>Encrypted</span>
+          <div className={css.body}>Yes</div>
+        </section>
+      )}
       <section className={css.block}>
         <span className={css.title}>Traffic direction</span>
         <div className={css.body}>{flow.trafficDirectionLabel}</div>
