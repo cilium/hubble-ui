@@ -14,7 +14,7 @@ export default {
   },
   modulePaths: ['<rootDir>/src'],
   transform: {
-    '^.+\\.[jt]sx?$': 'babel-jest',
+    '^.+\\.(m?js|jsx|tsx?)$': 'babel-jest',
   },
   transformIgnorePatterns: [],
   setupFilesAfterEnv: ['./scripts/jest.setup.js'],
