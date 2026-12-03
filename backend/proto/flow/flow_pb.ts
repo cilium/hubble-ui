@@ -54,10 +54,10 @@ export interface Flow {
      */
     dropReason: number;
     /**
-     * auth_type is the authentication type specified for the flow in Cilium Network Policy.
-     * Only set on policy verdict events.
+     * auth_type is deprecated and no longer set.
      *
-     * @generated from protobuf field: flow.AuthType auth_type = 35
+     * @deprecated
+     * @generated from protobuf field: flow.AuthType auth_type = 35 [deprecated = true]
      */
     authType: AuthType;
     /**
@@ -195,6 +195,25 @@ export interface Flow {
      * @generated from protobuf field: flow.DropReason drop_reason_desc = 25
      */
     dropReasonDesc: DropReason;
+    /**
+     * ext_error is the extended error code reported by the datapath alongside
+     * the primary drop reason (see DropNotify.ExtError in pkg/monitor). It
+     * provides additional context for the drop (for example, the BPF FIB
+     * lookup result for DROP_NO_FIB). Only applicable to Verdict = DROPPED.
+     *
+     * @generated from protobuf field: int32 ext_error = 42
+     */
+    extError: number;
+    /**
+     * ext_drop_reason_desc is the human-readable extended drop reason
+     * combining drop_reason_desc with ext_error (equivalent to the string
+     * produced by cilium monitor's DropReasonExt). Only set for drops
+     * reported via DropNotify; not populated for policy verdict denials,
+     * which carry their reason in drop_reason_desc.
+     *
+     * @generated from protobuf field: string ext_drop_reason_desc = 43
+     */
+    extDropReasonDesc: string;
     /**
      * is_reply indicates that this was a packet (L4) or message (L7) in the
      * reply direction. May be absent (in which case it is unknown whether it
@@ -504,6 +523,12 @@ export interface Endpoint {
      * @generated from protobuf field: repeated flow.Workload workloads = 6
      */
     workloads: Workload[];
+    /**
+     * pod_uid is the Kubernetes UID of the Pod represented by this endpoint.
+     *
+     * @generated from protobuf field: string pod_uid = 8
+     */
+    podUid: string;
 }
 /**
  * @generated from protobuf message flow.Workload
@@ -2224,7 +2249,8 @@ export enum DropReason {
      */
     NAT64 = 188,
     /**
-     * @generated from protobuf enum value: AUTH_REQUIRED = 189;
+     * @deprecated
+     * @generated from protobuf enum value: AUTH_REQUIRED = 189 [deprecated = true];
      */
     AUTH_REQUIRED = 189,
     /**
@@ -2836,6 +2862,8 @@ class Flow$Type extends MessageType<Flow> {
             { no: 38, name: "file", kind: "message", T: () => FileInfo },
             { no: 40, name: "ip_trace_id", kind: "message", T: () => IPTraceID },
             { no: 25, name: "drop_reason_desc", kind: "enum", T: () => ["flow.DropReason", DropReason] },
+            { no: 42, name: "ext_error", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 43, name: "ext_drop_reason_desc", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 26, name: "is_reply", kind: "message", T: () => BoolValue },
             { no: 27, name: "debug_capture_point", kind: "enum", T: () => ["flow.DebugCapturePoint", DebugCapturePoint] },
             { no: 28, name: "interface", kind: "message", T: () => NetworkInterface },
@@ -2871,6 +2899,8 @@ class Flow$Type extends MessageType<Flow> {
         message.traceObservationPoint = 0;
         message.traceReason = 0;
         message.dropReasonDesc = 0;
+        message.extError = 0;
+        message.extDropReasonDesc = "";
         message.debugCapturePoint = 0;
         message.proxyPort = 0;
         message.sockXlatePoint = 0;
@@ -2906,7 +2936,7 @@ class Flow$Type extends MessageType<Flow> {
                 case /* uint32 drop_reason = 3 [deprecated = true] */ 3:
                     message.dropReason = reader.uint32();
                     break;
-                case /* flow.AuthType auth_type */ 35:
+                case /* flow.AuthType auth_type = 35 [deprecated = true] */ 35:
                     message.authType = reader.int32();
                     break;
                 case /* flow.Ethernet ethernet */ 4:
@@ -2977,6 +3007,12 @@ class Flow$Type extends MessageType<Flow> {
                     break;
                 case /* flow.DropReason drop_reason_desc */ 25:
                     message.dropReasonDesc = reader.int32();
+                    break;
+                case /* int32 ext_error */ 42:
+                    message.extError = reader.int32();
+                    break;
+                case /* string ext_drop_reason_desc */ 43:
+                    message.extDropReasonDesc = reader.string();
                     break;
                 case /* google.protobuf.BoolValue is_reply */ 26:
                     message.isReply = BoolValue.internalBinaryRead(reader, reader.uint32(), options, message.isReply);
@@ -3128,7 +3164,7 @@ class Flow$Type extends MessageType<Flow> {
         /* string uuid = 34; */
         if (message.uuid !== "")
             writer.tag(34, WireType.LengthDelimited).string(message.uuid);
-        /* flow.AuthType auth_type = 35; */
+        /* flow.AuthType auth_type = 35 [deprecated = true]; */
         if (message.authType !== 0)
             writer.tag(35, WireType.Varint).int32(message.authType);
         /* flow.TraceReason trace_reason = 36; */
@@ -3149,6 +3185,12 @@ class Flow$Type extends MessageType<Flow> {
         /* flow.Emitter emitter = 41; */
         if (message.emitter)
             Emitter.internalBinaryWrite(message.emitter, writer.tag(41, WireType.LengthDelimited).fork(), options).join();
+        /* int32 ext_error = 42; */
+        if (message.extError !== 0)
+            writer.tag(42, WireType.Varint).int32(message.extError);
+        /* string ext_drop_reason_desc = 43; */
+        if (message.extDropReasonDesc !== "")
+            writer.tag(43, WireType.LengthDelimited).string(message.extDropReasonDesc);
         /* repeated flow.Policy egress_allowed_by = 21001; */
         for (let i = 0; i < message.egressAllowedBy.length; i++)
             Policy.internalBinaryWrite(message.egressAllowedBy[i], writer.tag(21001, WireType.LengthDelimited).fork(), options).join();
@@ -3592,7 +3634,8 @@ class Endpoint$Type extends MessageType<Endpoint> {
             { no: 3, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "labels", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
             { no: 5, name: "pod_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 6, name: "workloads", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Workload }
+            { no: 6, name: "workloads", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Workload },
+            { no: 8, name: "pod_uid", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<Endpoint>): Endpoint {
@@ -3604,6 +3647,7 @@ class Endpoint$Type extends MessageType<Endpoint> {
         message.labels = [];
         message.podName = "";
         message.workloads = [];
+        message.podUid = "";
         if (value !== undefined)
             reflectionMergePartial<Endpoint>(this, message, value);
         return message;
@@ -3633,6 +3677,9 @@ class Endpoint$Type extends MessageType<Endpoint> {
                     break;
                 case /* repeated flow.Workload workloads */ 6:
                     message.workloads.push(Workload.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* string pod_uid */ 8:
+                    message.podUid = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3667,6 +3714,9 @@ class Endpoint$Type extends MessageType<Endpoint> {
         /* string cluster_name = 7; */
         if (message.clusterName !== "")
             writer.tag(7, WireType.LengthDelimited).string(message.clusterName);
+        /* string pod_uid = 8; */
+        if (message.podUid !== "")
+            writer.tag(8, WireType.LengthDelimited).string(message.podUid);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
