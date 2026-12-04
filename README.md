@@ -17,6 +17,10 @@ See [Hubble Getting Started Guide](https://docs.cilium.io/en/stable/gettingstart
 
 ![Service Map](promo/servicemap.png)
 
+## 🏷️ Labels
+
+Hubble UI relies on specific Kubernetes and Cilium labels for Service Map naming, reserved entity detection, and built-in visibility filters. See [docs/labels.md](docs/labels.md) for the full list of supported labels and normalization rules.
+
 ## 🐝 Community
 
 Learn more about the [Cilium community](https://github.com/cilium/cilium#community).
