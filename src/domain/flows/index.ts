@@ -231,7 +231,7 @@ export class Flow {
     } else if (this.destinationDns != null) {
       this.memoDestinationServiceId = `${this.destinationDns}-receiver`;
     } else {
-      this.memoDestinationServiceId = `world-receiver`;
+      this.memoDestinationServiceId = `${worldServiceIdPrefix(this.destinationLabels)}-receiver`;
     }
 
     return this.memoDestinationServiceId;
@@ -246,7 +246,7 @@ export class Flow {
     } else if (this.sourceDns != null) {
       this.memoSourceServiceId = `${this.sourceDns}-sender`;
     } else {
-      this.memoSourceServiceId = `world-sender`;
+      this.memoSourceServiceId = `${worldServiceIdPrefix(this.sourceLabels)}-sender`;
     }
 
     return this.memoSourceServiceId;
@@ -618,3 +618,9 @@ export class Flow {
     return authtypeHelpers.toString(this.ref.authType);
   }
 }
+
+// NOTE: mirrors the fallback in backend's `getServiceId`: "world", "world-ipv4"
+// or "world-ipv6", so dual-stack keeps one world card per address family
+const worldServiceIdPrefix = (labels: KV[]): string => {
+  return Labels.findWorldInLabels(labels)?.replace(/^reserved:/, '') ?? 'world';
+};
