@@ -81,6 +81,7 @@ export const Cell = observer(function FlowsTableCell(props: CellProps) {
       const l7 = props.flow.l7!;
       const isRequest = l7.type === L7FlowType.Request;
       const isResponse = l7.type === L7FlowType.Response;
+      const latency = formatL7Latency(l7);
 
       return (
         <div className={className}>
@@ -103,7 +104,7 @@ export const Cell = observer(function FlowsTableCell(props: CellProps) {
                 </span>
               )}
               <span className={css.path}>{parseUrl(l7.http.url).pathname}</span>
-              <span className={css.latency}>{(l7.latencyNs / 1e6).toFixed(0)}ms</span>
+              {latency != null && <span className={css.latency}>{latency}</span>}
             </span>
           )}
         </div>
@@ -151,6 +152,14 @@ export const Cell = observer(function FlowsTableCell(props: CellProps) {
   }
 });
 
+export const formatL7Latency = (l7: Layer7): string | null => {
+  if (l7.type === L7FlowType.Request || l7.latencyNs <= 0) {
+    return null;
+  }
+
+  return helpers.time.toLatencyString({ seconds: 0, nanos: l7.latencyNs });
+};
+
 const l7title = (l7: Layer7): string => {
   if (l7.dns != null) return 'DNS';
   if (l7.kafka != null) return 'Kafka';
@@ -159,11 +168,11 @@ const l7title = (l7: Layer7): string => {
   let str = l7.http.method;
 
   if (httpStatus.has(l7.http.code)) {
-    str += `${l7.http.code} ${httpStatus.get(l7.http.code)}`;
+    str += ` ${l7.http.code} ${httpStatus.get(l7.http.code)}`;
   }
 
   const pathname = parseUrl(l7.http.url).pathname;
-  const latency = (l7.latencyNs / 1e6).toFixed(0);
+  const latency = formatL7Latency(l7);
 
-  return `${str} ${pathname} ${latency}ms`;
+  return latency != null ? `${str} ${pathname} ${latency}` : `${str} ${pathname}`;
 };
