@@ -65,7 +65,7 @@ const runAppearanceTests = (row: HTMLElement, exps: Expectations, selected: bool
 
 const runTemporalTests = (row: HTMLElement) => {
   jest.clearAllTimers();
-  const tsLabel = row.querySelector('.cell:nth-child(12)')!;
+  const tsLabel = row.querySelector('.cell:nth-child(13)')!;
 
   // Just checks that tsLabel contains smth
   jest.advanceTimersByTime(0);
@@ -158,6 +158,36 @@ runTest(7, data.flows.hubbleVerdictUnknown, {
   destTitle: 'Receiver ReceiverNs',
   destPort: 80,
   verdict: 'unknown',
+});
+
+describe('FlowsTable: Row / Encrypted column', () => {
+  const renderEncryptedCell = (flow: HubbleFlow): string => {
+    const row = renderRow(
+      <Row
+        flow={new Flow(flow)}
+        visibleColumns={new Set([Column.Encrypted])}
+        isSelected={false}
+        onSelect={jest.fn()}
+      />,
+    );
+
+    return row.querySelector('.cell')!.textContent!;
+  };
+
+  // Hubble only sets `ip.encrypted` on trace events, so a flow without the
+  // flag can still be encrypted. Show a neutral placeholder instead of "No".
+  test('shows a dash when the flow does not report encryption', () => {
+    expect(renderEncryptedCell(data.flows.differentIps)).toBe('—');
+  });
+
+  test('shows Yes for an encrypted flow', () => {
+    const hf: HubbleFlow = {
+      ...data.flows.differentIps,
+      ip: { ...data.flows.differentIps.ip!, encrypted: true },
+    };
+
+    expect(renderEncryptedCell(hf)).toBe('Yes');
+  });
 });
 
 // TODO: test useFlowTimestamp

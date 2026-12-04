@@ -141,6 +141,21 @@ runTest(10, data.flows.hubbleOne, {
   title: 'Destination IP',
 });
 
+// `Encrypted` row doesn't render when the encrypted flag is not set
+runTest(11, data.flows.differentIps, {
+  title: 'Encrypted',
+});
+
+// `Encrypted` row renders when the flow is encrypted
+runTest(
+  12,
+  { ...data.flows.differentIps, ip: { ...data.flows.differentIps.ip!, encrypted: true } },
+  {
+    title: 'Encrypted',
+    body: 'Yes',
+  },
+);
+
 describe('Sidebar DNS filter selection', () => {
   test.each<[string, boolean]>([
     ['api.example.com', true],
