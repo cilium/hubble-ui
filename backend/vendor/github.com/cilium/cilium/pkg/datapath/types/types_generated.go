@@ -127,16 +127,18 @@ type DSRConfig struct {
 	Enable           bool
 	EnableICMPErrors bool
 	EnableByUser     bool
+	_                [1]byte
+	DispatchMode     DSRDispatchMode
 }
 
-// DSREncapMode is generated from the BPF C type dsr_encap_mode.
-type DSREncapMode uint32
+// DSRDispatchMode is generated from the BPF C type dsr_dispatch_mode.
+type DSRDispatchMode uint32
 
 const (
-	DSREncapModeDSREncapModeInvalid DSREncapMode = 0
-	DSREncapModeDSREncapModeNone    DSREncapMode = 1
-	DSREncapModeDSREncapModeIPIP    DSREncapMode = 2
-	DSREncapModeDSREncapModeGeneve  DSREncapMode = 3
+	DSRDispatchModeDSRDispatchInvalid DSRDispatchMode = 0
+	DSRDispatchModeDSRDispatchOpt     DSRDispatchMode = 1
+	DSRDispatchModeDSRDispatchIPIP    DSRDispatchMode = 2
+	DSRDispatchModeDSRDispatchGeneve  DSRDispatchMode = 3
 )
 
 // EDTID is generated from the BPF C type edt_id.
@@ -239,6 +241,16 @@ type EndpointInfo struct {
 	ParentIfIndex uint32
 	Pad           [2]uint32
 }
+
+// EndpointInfoFlags is generated from the BPF C type endpoint_info_flags.
+type EndpointInfoFlags uint32
+
+const (
+	EndpointInfoFlagsEndpointFHost     EndpointInfoFlags = 1
+	EndpointInfoFlagsEndpointFAthostns EndpointInfoFlags = 2
+	EndpointInfoFlagsEndpointFNoSNATV4 EndpointInfoFlags = 4
+	EndpointInfoFlagsEndpointFNoSNATV6 EndpointInfoFlags = 8
+)
 
 // EndpointKey is generated from the BPF C type endpoint_key.
 type EndpointKey struct {

@@ -41,10 +41,6 @@ type Parameters struct {
 	// Name is the unique name of the trigger. It must be provided in a
 	// format compatible to be used as prometheus name string.
 	Name string
-
-	// sleepInterval controls the waiter sleep duration. This parameter is
-	// only exposed to tests
-	sleepInterval time.Duration
 }
 
 type reasonStack map[string]struct{}
@@ -70,9 +66,9 @@ func (r reasonStack) slice() []string {
 // Trigger represents an active trigger logic. Use NewTrigger() to create a
 // trigger
 type Trigger struct {
-	// protect mutual access of 'trigger' between Trigger() and waiter()
-	mutex   lock.Mutex
-	trigger bool
+	// mutex protects the pending trigger state (numFolds, foldedReasons,
+	// waitStart) between TriggerWithReason() and waiter()
+	mutex lock.Mutex
 
 	// params are the user specified parameters
 	params Parameters
@@ -80,14 +76,14 @@ type Trigger struct {
 	// lastTrigger is the timestamp of the last invoked trigger
 	lastTrigger time.Time
 
-	// wakeupCan is used to wake up the background trigger routine
+	// wakeupChan is used to wake up the background trigger routine
 	wakeupChan chan struct{}
 
 	// closeChan is used to stop the background trigger routine
 	closeChan chan struct{}
 
 	// numFolds is the current count of folds that happened into the
-	// currently scheduled trigger
+	// currently scheduled trigger. A run is pending if it is non-zero.
 	numFolds int
 
 	// foldedReasons is the sum of all unique reasons folded together.
@@ -98,10 +94,6 @@ type Trigger struct {
 
 // NewTrigger returns a new trigger based on the provided parameters
 func NewTrigger(p Parameters) (*Trigger, error) {
-	if p.sleepInterval == 0 {
-		p.sleepInterval = time.Second
-	}
-
 	if p.TriggerFunc == nil {
 		return nil, fmt.Errorf("trigger function is nil")
 	}
@@ -140,7 +132,6 @@ func (t *Trigger) needsDelay() (bool, time.Duration) {
 // immediately before TriggerFunc is potentially triggered and has completed.
 func (t *Trigger) TriggerWithReason(reason string) {
 	t.mutex.Lock()
-	t.trigger = true
 	if t.numFolds == 0 {
 		t.waitStart = time.Now()
 	}
@@ -152,6 +143,9 @@ func (t *Trigger) TriggerWithReason(reason string) {
 		t.params.MetricsObserver.QueueEvent(reason)
 	}
 
+	// Wake the waiter up. This must come after incrementing t.numFolds, as
+	// nothing else wakes the waiter up. A dropped send is fine: a token is
+	// already buffered and the waiter checks t.numFolds after receiving it.
 	select {
 	case t.wakeupChan <- struct{}{}:
 	default:
@@ -171,21 +165,37 @@ func (t *Trigger) Shutdown() {
 	close(t.closeChan)
 }
 
+// waiter runs TriggerFunc whenever a run is pending. It only wakes up on a
+// token from wakeupChan or on shutdown, and checks for a pending run after
+// every wakeup. See TriggerWithReason for why no trigger can be missed.
 func (t *Trigger) waiter() {
-	tk := time.NewTicker(t.params.sleepInterval)
-	defer tk.Stop()
-
+	// timer implements the MinInterval delay. It is only allocated on the
+	// first delay and reused afterwards, as delays may happen on every run.
+	var timer *time.Timer
 	for {
-		// keep critical section as small as possible
 		t.mutex.Lock()
-		triggerEnabled := t.trigger
-		t.trigger = false
+		pending := t.numFolds > 0
 		t.mutex.Unlock()
 
-		// run the trigger function
-		if triggerEnabled {
+		if pending {
+			// The pending state is only taken after the delay, so that
+			// triggers arriving during the delay are folded into this
+			// run instead of scheduling another one.
 			if delayNeeded, delay := t.needsDelay(); delayNeeded {
-				time.Sleep(delay)
+				if timer == nil {
+					timer = time.NewTimer(delay)
+				} else {
+					timer.Reset(delay)
+				}
+				select {
+				case <-timer.C:
+				case <-t.closeChan:
+					// Do not hold up the shutdown for the rest of
+					// the delay only to run TriggerFunc once more.
+					timer.Stop()
+					t.shutdown()
+					return
+				}
 			}
 
 			t.mutex.Lock()
@@ -208,13 +218,17 @@ func (t *Trigger) waiter() {
 
 		select {
 		case <-t.wakeupChan:
-		case <-tk.C:
 		case <-t.closeChan:
-			shutdownFunc := t.params.ShutdownFunc
-			if shutdownFunc != nil {
-				shutdownFunc()
-			}
+			t.shutdown()
 			return
 		}
+	}
+}
+
+// shutdown runs ShutdownFunc, if any. It is called by waiter right before it
+// returns.
+func (t *Trigger) shutdown() {
+	if t.params.ShutdownFunc != nil {
+		t.params.ShutdownFunc()
 	}
 }

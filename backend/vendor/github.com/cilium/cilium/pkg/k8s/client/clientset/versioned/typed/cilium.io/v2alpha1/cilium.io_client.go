@@ -24,7 +24,11 @@ type CiliumV2alpha1Interface interface {
 	CiliumNetworkDriverClusterConfigsGetter
 	CiliumNetworkDriverNodeConfigsGetter
 	CiliumPodIPPoolsGetter
+	CiliumQoSClassesGetter
+	CiliumQoSMechanismsGetter
+	CiliumQoSPoliciesGetter
 	CiliumResourceIPPoolsGetter
+	CiliumResourceNetworkConfigsGetter
 }
 
 // CiliumV2alpha1Client is used to interact with features provided by the cilium.io group.
@@ -68,8 +72,24 @@ func (c *CiliumV2alpha1Client) CiliumPodIPPools() CiliumPodIPPoolInterface {
 	return newCiliumPodIPPools(c)
 }
 
+func (c *CiliumV2alpha1Client) CiliumQoSClasses() CiliumQoSClassInterface {
+	return newCiliumQoSClasses(c)
+}
+
+func (c *CiliumV2alpha1Client) CiliumQoSMechanisms() CiliumQoSMechanismInterface {
+	return newCiliumQoSMechanisms(c)
+}
+
+func (c *CiliumV2alpha1Client) CiliumQoSPolicies(namespace string) CiliumQoSPolicyInterface {
+	return newCiliumQoSPolicies(c, namespace)
+}
+
 func (c *CiliumV2alpha1Client) CiliumResourceIPPools() CiliumResourceIPPoolInterface {
 	return newCiliumResourceIPPools(c)
+}
+
+func (c *CiliumV2alpha1Client) CiliumResourceNetworkConfigs() CiliumResourceNetworkConfigInterface {
+	return newCiliumResourceNetworkConfigs(c)
 }
 
 // NewForConfig creates a new CiliumV2alpha1Client for the given config.

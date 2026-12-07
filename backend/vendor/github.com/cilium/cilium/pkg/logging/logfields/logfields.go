@@ -1383,6 +1383,8 @@ const (
 
 	IsPrefixDelegated = "isPrefixDelegated"
 
+	ENAExpress = "enaExpress"
+
 	AttachmentID = "attachmentID"
 
 	FirstInterfaceIndex = "firstInterfaceIndex"
@@ -1651,7 +1653,7 @@ const (
 
 	Output = "output"
 
-	RssBytes = "rssBytes"
+	RssKiB = "rssKiB"
 
 	BPFFSPath = "bpffsPath"
 
@@ -1959,4 +1961,6 @@ const (
 	PendingInitializers = "pendingInitializers"
 
 	VFCount = "vFCount"
+
+	ReleaseChannel = "releaseChannel"
 )
