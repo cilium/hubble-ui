@@ -2156,6 +2156,10 @@ func (in *EndpointStatus) DeepEqual(other *EndpointStatus) bool {
 		}
 	}
 
+	if in.NodeName != other.NodeName {
+		return false
+	}
+
 	return true
 }
 
@@ -2686,10 +2690,11 @@ func (in *ReservedRange) DeepEqual(other *ReservedRange) bool {
 		return false
 	}
 
-	if in.Start != other.Start {
+	if !in.Start.DeepEqual(&other.Start) {
 		return false
 	}
-	if in.End != other.End {
+
+	if !in.End.DeepEqual(&other.End) {
 		return false
 	}
 

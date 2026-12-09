@@ -30,6 +30,9 @@ type Limits struct {
 
 	// IsBareMetal tracks whether an instance is a bare metal instance or not
 	IsBareMetal bool
+
+	// ENAExpressSupported tracks whether an instance supports AWS ENA Express
+	ENAExpressSupported bool
 }
 
 // AllocationIP is an IP which is available for allocation, or already
@@ -112,6 +115,19 @@ type IPAMPoolRequest struct {
 	Needed IPAMPoolDemand `json:"needed,omitzero"`
 }
 
+// IPAMPoolRelease describes the CIDRs a node has released from an IPAM pool.
+type IPAMPoolRelease struct {
+	// Pool is the name of the IPAM pool the CIDRs were released from
+	//
+	// +kubebuilder:validation:MinLength=1
+	Pool string `json:"pool"`
+
+	// CIDRs contains the CIDRs released from this pool.
+	//
+	// +optional
+	CIDRs []iputil.Prefix `json:"cidrs,omitempty"`
+}
+
 type IPAMPoolSpec struct {
 	// Requested contains a list of IPAM pool requests, i.e. indicates how many
 	// addresses this node requests out of each pool listed here. This field
@@ -126,6 +142,16 @@ type IPAMPoolSpec struct {
 	//
 	// +optional
 	Allocated []IPAMPoolAllocation `json:"allocated,omitempty"`
+
+	// Released reports a snapshot of the CIDRs the agent has released from
+	// each pool and does not currently allocate from. It is informational
+	// only and does not claim ownership: a listed CIDR may already be
+	// unassigned from this node until the agent's next update. On restart,
+	// the agent restores the entries still assigned to this node. This field
+	// is owned and written to by cilium-agent.
+	//
+	// +optional
+	Released []IPAMPoolRelease `json:"released,omitempty"`
 }
 
 // IPAMSpec is the IPAM specification of the node
@@ -166,8 +192,7 @@ type IPAMSpec struct {
 	// MinAllocate is the minimum number of IPs that must be allocated when
 	// the node is first bootstrapped. It defines the minimum base socket
 	// of addresses that must be available. After reaching this watermark,
-	// the PreAllocate and MaxAboveWatermark logic takes over to continue
-	// allocating IPs.
+	// the PreAllocate logic takes over to continue allocating IPs.
 	//
 	// +kubebuilder:validation:Minimum=0
 	MinAllocate int `json:"min-allocate,omitempty"`
@@ -194,6 +219,9 @@ type IPAMSpec struct {
 	// allocate IPs, e.g. when a new ENI is allocated, as many secondary
 	// IPs as possible are allocated. Limiting the amount can help reduce
 	// waste of IPs.
+	//
+	// Deprecated: This field is deprecated and no longer has any effect.
+	// It will be removed in v1.22.
 	//
 	// +kubebuilder:validation:Minimum=0
 	MaxAboveWatermark int `json:"max-above-watermark,omitempty"`
