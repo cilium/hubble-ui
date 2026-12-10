@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # skopeo inspect --override-os linux --override-arch amd64 docker://docker.io/library/golang:1.27.4-trixie | jq -r '.Digest'
-ARG GOLANG_IMAGE=docker.io/library/golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
+ARG GOLANG_IMAGE=docker.io/library/golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001
 
 # $ skopeo inspect --override-os linux docker://gcr.io/distroless/static-debian13:nonroot | jq -r '.Digest'
 # distroless images are signed by cosign. You should verify the image with the
