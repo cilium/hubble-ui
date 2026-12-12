@@ -55,7 +55,7 @@ export const LabelsEntryItem = memo<LabelsEntryItemProps>(
       [css.selected]: props.isSelected,
     });
 
-    const title = Labels.concatKV(props.label, true);
+    const title = Labels.concatKV(props.label);
 
     return (
       <span className={className} onClick={onClick}>

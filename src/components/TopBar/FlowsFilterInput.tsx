@@ -5,8 +5,7 @@ import React, { useCallback, useState } from 'react';
 
 import { TagDirection } from './TagDirection';
 
-import { FilterEntry, FilterKind } from '~/domain/filtering';
-import { Labels } from '~/domain/labels';
+import { FilterEntry } from '~/domain/filtering';
 
 import css from './FlowsFilterInput.scss';
 
@@ -107,8 +106,6 @@ const itemRenderer: ItemRenderer<FilterEntry | null> = () => {
 function tagRenderer(item: FilterEntry | null) {
   if (!item) return null;
 
-  const query = item.kind === FilterKind.Label ? Labels.normalizeKey(item.query) : item.query;
-
   return (
     <div className={css.tag}>
       <TagDirection direction={item.direction} />
@@ -116,7 +113,7 @@ function tagRenderer(item: FilterEntry | null) {
         {item.negative && <span className={css.negative}>!</span>}
         <span className={css.kind}>{item.kind}</span>
         <span className={css.separator}>=</span>
-        <span className={css.query}>{query}</span>
+        <span className={css.query}>{item.query}</span>
         {item.meta && <span className={css.meta}>{item.meta}</span>}
       </span>
     </div>
