@@ -105,12 +105,6 @@ export class Labels {
     };
   }
 
-  public static normalizeLabelToString(label: KV): string {
-    let str = Labels.normalizeKey(label.key);
-    if (label.value) str += `=${label.value}`;
-    return str;
-  }
-
   public static normalizeNamespaceLabelKey(key: string) {
     return [
       'k8s:io.kubernetes.pod.namespace.labels.',
