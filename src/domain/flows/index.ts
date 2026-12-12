@@ -622,5 +622,8 @@ export class Flow {
 // NOTE: mirrors the fallback in backend's `getServiceId`: "world", "world-ipv4"
 // or "world-ipv6", so dual-stack keeps one world card per address family
 const worldServiceIdPrefix = (labels: KV[]): string => {
-  return Labels.findWorldInLabels(labels)?.replace(/^reserved:/, '') ?? 'world';
+  const world = Labels.findWorldInLabels(labels)?.replace(/^reserved:/, '') ?? 'world';
+  const cidrGroup = Labels.findCIDRGroupInLabels(labels);
+
+  return cidrGroup != null ? `${world}:${cidrGroup}` : world;
 };

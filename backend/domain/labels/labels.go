@@ -21,6 +21,8 @@ const (
 
 	SpecialLabelKubeDNS    SpecialLabel = "k8s:k8s-app=kube-dns"
 	SpecialLabelPrometheus SpecialLabel = "k8s:app=prometheus"
+
+	CIDRGroupNamePrefix = "cidrgroup:io.cilium.policy.cidrgroupname/"
 )
 
 var (
@@ -42,6 +44,8 @@ type LabelProps struct {
 	// WorldName is the world label without its "reserved:" prefix: "world",
 	// "world-ipv4" or "world-ipv6". Empty when IsWorld is false.
 	WorldName string
+
+	CIDRGroupName string
 }
 
 func Props(labels []string) *LabelProps {
@@ -49,6 +53,10 @@ func Props(labels []string) *LabelProps {
 
 	for _, lbl := range labels {
 		k, v := LabelAsKeyValue(lbl, true)
+
+		if props.CIDRGroupName == "" {
+			props.CIDRGroupName = cidrGroupNameFromLabel(lbl)
+		}
 
 		props.IsHost = props.IsHost || k == string(ReservedLabelHost)
 		if isWorldLabel(k) {
@@ -92,6 +100,17 @@ func isWorldLabel(k string) bool {
 	}
 
 	return false
+}
+
+func cidrGroupNameFromLabel(lbl string) string {
+	k, _ := LabelAsKeyValue(lbl, false)
+
+	name, found := strings.CutPrefix(k, CIDRGroupNamePrefix)
+	if !found {
+		return ""
+	}
+
+	return name
 }
 
 func LabelAsKeyValue(lbl string, normalize bool) (string, string) {

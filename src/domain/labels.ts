@@ -40,6 +40,8 @@ export enum SpecialLabel {
   CNPUID = 'k8s:io.cilium.k8s.policy.uid',
 }
 
+export const CIDRGroupNamePrefix = 'cidrgroup:io.cilium.policy.cidrgroupname/';
+
 export type KeyFindOptions = {
   normalizeLabel?: boolean;
   normalizeTargetKeys?: boolean;
@@ -147,6 +149,17 @@ export class Labels {
       ) {
         return kv.key;
       }
+    }
+
+    return null;
+  }
+
+  public static findCIDRGroupInLabels(labels: KV[]): string | null {
+    for (const lbl of labels) {
+      if (!lbl.key.startsWith(CIDRGroupNamePrefix)) continue;
+
+      const name = lbl.key.slice(CIDRGroupNamePrefix.length);
+      if (name.length > 0) return name;
     }
 
     return null;
@@ -398,6 +411,10 @@ export class Labels {
         props.clusterName = Labels.isClusterNameLabel(kv, false) ? kv.value : void 0;
       }
     });
+
+    if (props.isWorld) {
+      props.appName = Labels.findCIDRGroupInLabels(labels) ?? props.appName;
+    }
 
     // NOTE: Now lets use smth more aggressive
     if (!props.appName) {
