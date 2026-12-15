@@ -425,7 +425,7 @@ export class Labels {
   }
 
   public static ensureK8sPrefix(str: string): string {
-    if (str.startsWith('k8s:')) return str;
+    if (str.startsWith('k8s:') || str.startsWith(CIDRGroupNamePrefix)) return str;
     if (Labels.isReservedKey(str)) return str;
 
     return `k8s:${str}`;
