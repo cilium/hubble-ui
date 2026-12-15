@@ -1,6 +1,8 @@
+import { filterFlow, Filters } from '~/domain/filtering';
+import { Flow } from '~/domain/flows';
 import { Labels, ReservedLabel } from '~/domain/labels';
 import { ServiceCard } from '~/domain/service-map';
-import { services } from '~/testing/data';
+import { flows, services } from '~/testing/data';
 
 const worldCard = (labels: string[], dnsNames: string[] = []) => {
   return ServiceCard.fromService({
@@ -42,15 +44,34 @@ describe('ServiceCard', () => {
     expect(card.caption).toBe('api.example.com');
   });
 
+  test('filterEntries: CIDR group', () => {
+    const group = 'cidrgroup:io.cilium.policy.cidrgroupname/monitoring';
+    const other = 'cidrgroup:io.cilium.policy.cidrgroupname/web';
+    const card = worldCard([group, other, ReservedLabel.World]);
+    const filters = new Filters({ filters: card.filterEntries });
+    const matches = (source: string[], destination: string[]) =>
+      filterFlow(
+        new Flow({
+          ...flows.hubbleOne,
+          source: { ...flows.hubbleOne.source!, labels: source },
+          destination: { ...flows.hubbleOne.destination!, labels: destination },
+        }),
+        filters,
+      );
+
+    expect(card.caption).toBe('monitoring');
+    expect(card.filterEntries.map(fe => fe.query)).toEqual([group]);
+    expect(matches([group, ReservedLabel.World], [])).toBe(true);
+    expect(matches([], [group, ReservedLabel.World])).toBe(true);
+    expect(matches([], [other, ReservedLabel.World])).toBe(false);
+    expect(matches([ReservedLabel.World], [])).toBe(false);
+  });
+
   test('filterEntries: reserved:world', () => {
-    const card = worldCard([
-      'cidrgroup:io.cilium.policy.cidrgroupname/my-external-service',
-      'reserved:world',
+    const card = worldCard([ReservedLabel.World]);
+    expect(card.filterEntries.filter(fe => fe.isLabel).map(fe => fe.query)).toEqual([
+      ReservedLabel.World,
     ]);
-
-    const labelQueries = card.filterEntries.filter(fe => fe.isLabel).map(fe => fe.query);
-
-    expect(labelQueries).toEqual([ReservedLabel.World]);
   });
 
   test('caption: !isWorld', () => {

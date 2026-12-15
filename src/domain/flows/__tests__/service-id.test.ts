@@ -28,6 +28,14 @@ describe('Flow world service ids', () => {
       ['reserved:world-ipv4', 'cidrgroup:io.cilium.policy.cidrgroupname/monitoring'],
       'world-ipv4:monitoring',
     ],
+    [
+      [
+        'cidrgroup:io.cilium.policy.cidrgroupname/monitoring',
+        'cidrgroup:io.cilium.policy.cidrgroupname/web',
+        'reserved:world',
+      ],
+      'world:monitoring',
+    ],
     [['cidrgroup:io.cilium.policy.cidrgroupname/', 'reserved:world'], 'world'],
     [['cidrgroup:io.cilium.policy.cidrgroupname', 'reserved:world'], 'world'],
   ])('uses CIDR group of %j in the fallback id', (labels, prefix) => {

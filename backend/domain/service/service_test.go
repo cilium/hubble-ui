@@ -34,6 +34,17 @@ func TestWorldServiceIdsAndNames(t *testing.T) {
 			"my-external-service",
 		},
 		{
+			"cidrgroup-multiple",
+			[]string{
+				"cidrgroup:io.cilium.policy.cidrgroupname/monitoring",
+				"cidrgroup:io.cilium.policy.cidrgroupname/web",
+				"reserved:world",
+			},
+			nil,
+			"world:monitoring-receiver",
+			"monitoring",
+		},
+		{
 			"cidrgroup-world-ipv4",
 			[]string{
 				"reserved:world-ipv4",
