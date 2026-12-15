@@ -4,7 +4,13 @@ import { actionBound, observable, computed } from 'mobx';
 import { AbstractCard } from '~/domain/cards';
 import { HubbleService, Workload } from '~/domain/hubble';
 import { Link } from '~/domain/link';
-import { Labels, LabelsProps, ReservedLabel, SpecialLabel } from '~/domain/labels';
+import {
+  CIDRGroupNamePrefix,
+  Labels,
+  LabelsProps,
+  ReservedLabel,
+  SpecialLabel,
+} from '~/domain/labels';
 import { FilterEntry } from '~/domain/filtering';
 import { L7Endpoint, ServiceEndpoint } from '~/domain/interactions/endpoints';
 import { Connections } from '~/domain/interactions/new-connections';
@@ -122,6 +128,11 @@ export class ServiceCard extends AbstractCard {
   // NOTE: One service map card can be found using different filter entries
   @computed
   public get filterEntries(): FilterEntry[] {
+    if (this.isWorld && !this.isDNS) {
+      const group = Labels.findCIDRGroupInLabels(this.labels);
+      if (group) return [FilterEntry.newLabel(CIDRGroupNamePrefix + group)];
+    }
+
     const result = [];
 
     if (this.identity > 0) {

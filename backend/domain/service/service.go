@@ -97,7 +97,9 @@ func (s *Service) ToProto() *pbUi.Service {
 
 func (s *Service) Name() string {
 	serviceName := s.Id()
-	if s.LabelProps.AppName != nil {
+	if s.LabelProps.IsWorld && s.LabelProps.CIDRGroupName != "" {
+		serviceName = s.LabelProps.CIDRGroupName
+	} else if s.LabelProps.AppName != nil {
 		serviceName = *s.LabelProps.AppName
 	}
 	return serviceName
@@ -181,6 +183,10 @@ func getServiceId(
 	worldName := lblProps.WorldName
 	if worldName == "" {
 		worldName = "world"
+	}
+
+	if lblProps.CIDRGroupName != "" {
+		worldName += ":" + lblProps.CIDRGroupName
 	}
 
 	return worldName + "-" + sideStr
