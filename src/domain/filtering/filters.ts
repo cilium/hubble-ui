@@ -82,6 +82,23 @@ export class Filters implements FiltersObject, Diffable<Filters, FiltersDiff> {
     this.filters.push(fe);
   }
 
+  public matchesEntries<T>(item: T, passes: (item: T, entry: FilterEntry) => boolean): boolean {
+    if (!this.filters?.length) return true;
+
+    let hasPositive = false;
+    let matchedPositive = false;
+    for (const entry of this.filters) {
+      if (entry.negative) {
+        if (!passes(item, entry)) return false;
+      } else {
+        hasPositive = true;
+        matchedPositive ||= passes(item, entry);
+      }
+    }
+
+    return !hasPositive || matchedPositive;
+  }
+
   public toPlainObject(): FiltersObject {
     return assignFilterProps({} as FiltersObject, this);
   }

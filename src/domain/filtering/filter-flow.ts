@@ -51,15 +51,7 @@ export const filterFlow = (flow: Flow, filters: Filters): boolean => {
     if (rangeSign === '-' && flow.httpStatus > httpStatus) return false;
   }
 
-  if (!filters.filters?.length) return true;
-
-  for (const ff of filters.filters) {
-    const ffResult = filterFlowByEntry(flow, ff);
-
-    if (ff.negative && !ffResult) return false;
-    if (!ff.negative && ffResult) return true;
-  }
-  return false;
+  return filters.matchesEntries(flow, filterFlowByEntry);
 };
 
 export const filterFlowByEntry = (flow: Flow, filter: FilterEntry): boolean => {

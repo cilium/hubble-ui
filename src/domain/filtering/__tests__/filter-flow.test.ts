@@ -1154,6 +1154,30 @@ describe('filterFlow', () => {
     },
   );
 
+  test('negative > only negative filters keep flows that do not match', () => {
+    const filters = Filters.fromObject({
+      filters: [FilterEntry.parse(`!either:pod=${receiverPod}`)!],
+    });
+
+    expect(filterFlow(fromSenderToSenderPod, filters)).toBe(true);
+    expect(filterFlow(fromSenderToReceiverPod, filters)).toBe(false);
+  });
+
+  test('negative > excluded flow stays hidden in any filter order', () => {
+    const include = FilterEntry.parse(`either:pod=${senderPod}`)!;
+    const exclude = FilterEntry.parse(`!either:pod=${receiverPod}`)!;
+
+    [
+      [include, exclude],
+      [exclude, include],
+    ].forEach(entries => {
+      const filters = Filters.fromObject({ filters: entries });
+
+      expect(filterFlow(fromSenderToReceiverPod, filters)).toBe(false);
+      expect(filterFlow(fromSenderToSenderPod, filters)).toBe(true);
+    });
+  });
+
   testFilterEntry(
     () => `workload > to workload matches`,
     FilterEntry.parse(`to:workload=svc:receiver`)!,

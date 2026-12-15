@@ -383,6 +383,9 @@ describe('filterLink', () => {
         filters: [FilterEntry.parse('either:dns=www.google.com')!],
       },
       {
+        filters: [FilterEntry.parse('!either:dns=www.google.com')!],
+      },
+      {
         filters: [FilterEntry.parse('from:label=k8s:k8s-app=random-app')!],
       },
       {
