@@ -18,7 +18,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           # renovate: datasource=node-version packagename=node
-          node-version: '24.22.3'
+          node-version: '26.15.1'
       - name: Install dependencies
         run: npm ci && npm run postinstall
       - name: Run tests
@@ -41,7 +41,7 @@ jobs:
           go mod verify
           test -z "$(git status --porcelain)" || (echo "please run 'go mod tidy && go mod vendor', and submit your changes"; exit 1)
       - name: Run Go static checks
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           working-directory: ./backend
           # renovate: datasource=github-releases depName=golangci/golangci-lint
@@ -52,7 +52,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           # renovate: datasource=node-version packagename=node
-          node-version: '24.22.3'
+          node-version: '26.15.1'
       - name: Install NPM dependencies
         run: npm ci && npm run postinstall
       - name: npm run prettier
