@@ -29,7 +29,7 @@ ARG NODE_ENV=production
 RUN npm run build
 
 # skopeo inspect --override-os linux --override-arch amd64 docker://docker.io/nginx/nginx-unprivileged:1.31.10-alpine3.24-slim | jq -r '.Digest'
-FROM docker.io/nginx/nginx-unprivileged:1.31.10-alpine3.24-slim@sha256:fb5a2e7312fbeb24915eae41ed734b0ad0dcb1d58c25fd02087a09f548905c7c AS release
+FROM docker.io/nginx/nginx-unprivileged:1.31.11-alpine3.24-slim@sha256:41186d0f4620ce732fbd36d2119ddc33df5b8e608cebbda849bf46ffbbfa2eaa AS release
 USER root
 RUN apk upgrade --no-cache
 USER 101
