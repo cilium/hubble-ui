@@ -90,6 +90,7 @@ jobs:
         id: docker_build_release
         with:
           provenance: false
+          sbom: true
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
