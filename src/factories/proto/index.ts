@@ -125,9 +125,21 @@ export class ProtoFactory {
     // filter out intermediate dns requests
     const blSrcLocalDnsFilter = flowpb.FlowFilter.create();
     const blDstLocalDnsFilter = flowpb.FlowFilter.create();
-    blSrcLocalDnsFilter.sourceFqdn.push('*.cluster.local*');
-    blDstLocalDnsFilter.destinationFqdn.push('*.cluster.local*');
     blFilters.push(blSrcLocalDnsFilter, blDstLocalDnsFilter);
+
+    // NOTE: only the DNS lookups of cluster-local names are dropped here, not
+    // NOTE: the traffic to them. An ExternalName Service is addressed by its
+    // NOTE: *.cluster.local FQDN, so blacklisting the name on every port hid
+    // NOTE: those flows from the table and the service map as well.
+    const blSrcLocalDnsLookup = flowpb.FlowFilter.create();
+    blSrcLocalDnsLookup.sourceFqdn.push('*.cluster.local*');
+    blSrcLocalDnsLookup.destinationPort.push('53');
+
+    const blDstLocalDnsLookup = flowpb.FlowFilter.create();
+    blDstLocalDnsLookup.destinationFqdn.push('*.cluster.local*');
+    blDstLocalDnsLookup.destinationPort.push('53');
+
+    blFilters.push(blSrcLocalDnsLookup, blDstLocalDnsLookup);
 
     const blSrcIps: string[] = [];
     const blDstIps: string[] = [];
