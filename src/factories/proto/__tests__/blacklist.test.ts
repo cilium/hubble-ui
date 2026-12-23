@@ -46,7 +46,7 @@ describe('blacklistFlowFilters', () => {
     } as unknown as FilterEntry;
 
     const filters = ProtoFactory.blacklistFlowFilters(filtersWith([entry]));
-    const userFilters = filters.filter(f => f.destinationFqdn.includes('example.com'));
+    const userFilters = filters.filter(f => f.destinationFqdn.some(q => q === 'example.com'));
 
     expect(userFilters).toHaveLength(1);
     expect(userFilters[0].destinationPort).toEqual([]);
